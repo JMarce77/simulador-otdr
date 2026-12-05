@@ -1,7 +1,7 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { acquire, seedRandom, trueLoss, truthEvents, PRM } from './helpers.js';
-import { buildRows, detectMacrobends, measure4pt, measureSection, deadZone, autoConfigure } from '../src/core/analysis.js';
-import { factorySettings, factoryAdv, WL, RANGE_ITEMS, SCENARIOS } from '../src/core/constants.js';
+import { buildRows, detectMacrobends, measure4pt, measureSection, deadZone, autoConfigure, applySpanFromAdv } from '../src/core/analysis.js';
+import { factorySettings, factoryAdv, factoryPrefs, normalizeSettings, thrV, WL, RANGE_ITEMS, SCENARIOS } from '../src/core/constants.js';
 
 beforeEach(() => { seedRandom(); });
 afterEach(() => { vi.restoreAllMocks(); });
@@ -115,9 +115,89 @@ describe('secciones de fibra y tramo', () => {
     expect(span.startPos).toBeCloseTo(1.035, 2);
     expect(span.len).toBeCloseTo(1.2348 - 1.0352, 2);
   });
+
+  it('con fibra de lanzamiento se incluye la pérdida del evento de inicio de tramo (manual p. 58)', () => {
+    const adv = { ...factoryAdv(), launchOn: true, spanMode: 'len', launchLen: 1.0 };
+    const { tr, settings } = acquire('macro', 1310, { adv });
+    expect(settings.includeStart).toBe(false);
+    const start = buildRows(tr, settings).rows.find(r => r.kind === 'event' && r.isStart);
+    expect(start.ev.loss).toBeGreaterThan(0.3);
+    expect(start.cum).toBeCloseTo(start.ev.loss, 6);
+  });
+
+  it('con fibra de lanzamiento el conector de inicio cuenta para el estado correcto/incorrecto', () => {
+    const adv = { ...factoryAdv(), launchOn: true, spanMode: 'len', launchLen: 1.0 };
+    const settings = factorySettings(); settings.thr.conn.v[1310] = 0.2;
+    const { tr } = acquire('macro', 1310, { adv, settings });
+    const start = buildRows(tr, settings).rows.find(r => r.kind === 'event' && r.isStart);
+    expect(start.fail.loss).toBe(true);
+    expect(buildRows(tr, settings).span.status).toBe('fail');
+  });
+
+  it('sin fibra de lanzamiento el evento de inicio sigue excluido por defecto', () => {
+    const { tr, settings } = acquire('feeder', 1310);
+    const adv = { ...factoryAdv(), spanMode: 'event', launchOn: true, launchEv: 2 };
+    applySpanFromAdv(tr.analysis, adv, tr);
+    expect(buildRows(tr, settings).rows.find(r => r.isStart).cum).toBeGreaterThan(0);
+    applySpanFromAdv(tr.analysis, factoryAdv(), tr);
+    expect(buildRows(tr, settings).rows.find(r => r.isStart).cum).toBe(0);
+  });
+
+  it('si no hay evento cerca del final de tramo indicado, se inserta uno (manual p. 58)', () => {
+    const { tr } = acquire('feeder', 1310);
+    const an = tr.analysis, n = an.events.length, endPos = an.events.at(-1).pos;
+    const adv = { ...factoryAdv(), recvOn: true, spanMode: 'len', recvLen: 0.6 };
+    const target = endPos - 0.6;
+    expect(Math.min(...an.events.map(e => Math.abs(e.pos - target)))).toBeGreaterThan(Math.max(4 * deadZone(tr), 0.05));
+    applySpanFromAdv(an, adv, tr);
+    const end = an.events.find(e => e.id === an.spanEndId);
+    expect(end.autoSpan).toBe(true);
+    expect(end.pos).toBeCloseTo(target, 6);
+    expect(an.events).toHaveLength(n + 1);
+    expect(an.events.map(e => e.pos)).toEqual(an.events.map(e => e.pos).slice().sort((a, b) => a - b));
+    // Volver a aplicar no duplica el evento insertado
+    applySpanFromAdv(an, adv, tr);
+    expect(an.events.filter(e => e.autoSpan)).toHaveLength(1);
+    // Y al quitar la fibra de recepción desaparece
+    applySpanFromAdv(an, factoryAdv(), tr);
+    expect(an.events).toHaveLength(n);
+  });
+
+  it('si hay un evento cerca del final de tramo indicado, no se inserta ninguno', () => {
+    const { tr } = acquire('feeder', 1310);
+    const an = tr.analysis, n = an.events.length, endPos = an.events.at(-1).pos;
+    const near = an.events.at(-2);
+    applySpanFromAdv(an, { ...factoryAdv(), recvOn: true, spanMode: 'len', recvLen: endPos - near.pos - 0.003 }, tr);
+    expect(an.events).toHaveLength(n);
+    expect(an.spanEndId).toBe(near.id);
+  });
 });
 
 describe('umbrales correcto / incorrecto', () => {
+  it('los umbrales se definen por longitud de onda (manual p. 44)', () => {
+    const settings = factorySettings();
+    settings.thr.splice.v[1550] = 1.5;                 // solo 1550 nm
+    const b = acquire('macro', 1550, { settings });
+    expect(buildRows(b.tr, settings).span.status).toBe('pass');
+    settings.thr.splice.v[1550] = 0.3; settings.thr.splice.v[1310] = 1.5;
+    expect(buildRows(b.tr, settings).span.status).toBe('fail');
+  });
+
+  it('admite umbrales con un único valor (formato anterior) y los normaliza', () => {
+    const settings = factorySettings();
+    settings.thr.splice = { on: true, v: 1.5 };
+    expect(thrV(settings.thr.splice, 1550)).toBe(1.5);
+    const b = acquire('macro', 1550, { settings });
+    expect(buildRows(b.tr, settings).span.status).toBe('pass');
+    normalizeSettings(settings);
+    expect(settings.thr.splice.v).toEqual({ 1310: 1.5, 1550: 1.5, 1625: 1.5 });
+    expect(settings.thr.att.v[1550]).toBe(0.3);
+  });
+
+  it('el sufijo del nombre automático tiene un dígito por defecto (formato «#», manual p. 21)', () => {
+    expect(factoryPrefs().digits).toBe(1);
+  });
+
   it('macrocurvatura: correcto a 1310 nm, incorrecto a 1550 nm', () => {
     const a = acquire('macro', 1310); const b = acquire('macro', 1550);
     expect(buildRows(a.tr, a.settings).span.status).toBe('pass');
@@ -132,7 +212,7 @@ describe('umbrales correcto / incorrecto', () => {
   });
 
   it('subir el umbral de empalme lo convierte en correcto', () => {
-    const settings = factorySettings(); settings.thr.splice.v = 1.5;
+    const settings = factorySettings(); settings.thr.splice.v[1550] = 1.5;
     const { tr } = acquire('macro', 1550, { settings });
     expect(buildRows(tr, settings).span.status).toBe('pass');
   });
@@ -145,7 +225,7 @@ describe('umbrales correcto / incorrecto', () => {
   });
 
   it('el umbral de pérdida del tramo se aplica a toda la fibra', () => {
-    const settings = factorySettings(); settings.thr.spanLoss = { on: true, v: 3 };
+    const settings = factorySettings(); settings.thr.spanLoss.on = true; settings.thr.spanLoss.v[1310] = settings.thr.spanLoss.v[1550] = 3;
     const { tr } = acquire('feeder', 1310, { settings });
     expect(buildRows(tr, settings).span.fail.loss).toBe(true);
   });

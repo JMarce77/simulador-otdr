@@ -63,9 +63,18 @@ describe('importar JSON', () => {
     const doc = docOf(measurement());
     delete doc.measurement.settings; delete doc.measurement.adv; delete doc.measurement.ident;
     const back = measFromJSON(JSON.stringify(doc));
-    expect(back.settings.thr.splice.v).toBe(0.3);
+    expect(back.settings.thr.splice.v).toEqual({ 1310: 0.3, 1550: 0.3, 1625: 0.3 });
     expect(back.adv.spanMode).toBe('len');
     expect(back.ident).toEqual({});
+  });
+
+  it('convierte los umbrales antiguos (un valor común) al formato por longitud de onda', () => {
+    const doc = docOf(measurement());
+    doc.measurement.settings.thr.splice = { on: true, v: 0.2 };
+    doc.measurement.settings.thr.orl = { on: true, v: 30 };
+    const back = measFromJSON(JSON.stringify(doc));
+    expect(back.settings.thr.splice.v).toEqual({ 1310: 0.2, 1550: 0.2, 1625: 0.2 });
+    expect(back.settings.thr.orl.v[1550]).toBe(30);
   });
 
   it('rechaza archivos que no son JSON o no son del simulador', () => {

@@ -1,4 +1,4 @@
-import { PULSE_ITEMS, PULSE_LIMITS, RANGE_ITEMS, WL } from './constants.js';
+import { PULSE_ITEMS, PULSE_LIMITS, RANGE_ITEMS, WL, thrV } from './constants.js';
 import { avgGain, buildTruth, drSingle, heightOf, levelAt } from './model.js';
 import { clamp, log10, mulberry32, seededGauss } from './util.js';
 
@@ -62,29 +62,62 @@ export function analyzeTrace(tr, settings, adv) {
 
 export function finishAnalysis(tr, settings, adv, evs) {
   const an = { events: evs, spanStartId: evs[0].id, spanEndId: evs[evs.length - 1].id };
-  applySpanFromAdv(an, adv);
+  applySpanFromAdv(an, adv, tr);
   return an;
 }
-export function applySpanFromAdv(an, adv) {
+
+/* Evento añadido por la aplicación donde debe haber un inicio/final de tramo (manual p. 58) */
+function spanEventAt(tr, pos) {
+  let loss = 0;
+  if (tr) {
+    const d = deadZone(tr);
+    const La = levelAt(tr, Math.max(0, pos - d)), Lb = levelAt(tr, pos + d);
+    if (isFinite(La) && isFinite(Lb)) loss = Math.max(0, La - Lb - tr.truth.att * 2 * d);
+  }
+  return { id: EV_ID++, pos, type: 'nonreflective', loss, refl: null, added: true, autoSpan: true };
+}
+
+/* Busca el evento más cercano a la posición; si no hay ninguno a menos de la tolerancia, inserta uno */
+function spanEventNear(an, target, tr) {
   const evs = an.events;
+  let best = null; for (const e of evs) if (!best || Math.abs(e.pos - target) < Math.abs(best.pos - target)) best = e;
+  const first = evs[0].pos, last = evs[evs.length - 1].pos;
+  if (tr && best && target > first && target < last) {
+    const tol = Math.max(4 * deadZone(tr), 0.05);       // longitudes introducidas de forma aproximada
+    if (Math.abs(best.pos - target) > tol) {
+      const ev = spanEventAt(tr, target);
+      evs.splice(evs.findIndex(e => e.pos > target), 0, ev);
+      return ev;
+    }
+  }
+  return best;
+}
+
+export function applySpanFromAdv(an, adv, tr = null) {
+  const evs = an.events;
+  // Elimina los eventos insertados automáticamente en un análisis anterior del tramo
+  for (let i = evs.length - 1; i >= 0; i--) if (evs[i].autoSpan) evs.splice(i, 1);
   an.spanStartId = evs[0].id; an.spanEndId = evs[evs.length - 1].id;
+  an.launchSpan = false;
   if (adv.launchOn) {
-    if (adv.spanMode === 'len' && adv.launchLen > 0) {
-      let best = null; for (const e of evs) if (!best || Math.abs(e.pos - adv.launchLen) < Math.abs(best.pos - adv.launchLen)) best = e;
-      if (best) an.spanStartId = best.id;
-    } else if (adv.spanMode === 'event') { const e = evs[clamp(adv.launchEv - 1, 0, evs.length - 1)]; an.spanStartId = e.id; }
+    let e = null;
+    if (adv.spanMode === 'len' && adv.launchLen > 0) e = spanEventNear(an, adv.launchLen, tr);
+    else if (adv.spanMode === 'event') e = evs[clamp(adv.launchEv - 1, 0, evs.length - 1)];
+    if (e) { an.spanStartId = e.id; an.launchSpan = e !== evs[0]; }
   }
   if (adv.recvOn) {
-    const endPos = evs[evs.length - 1].pos;
-    if (adv.spanMode === 'len' && adv.recvLen > 0) {
-      const target = endPos - adv.recvLen;
-      let best = null; for (const e of evs) if (!best || Math.abs(e.pos - target) < Math.abs(best.pos - target)) best = e;
-      if (best) an.spanEndId = best.id;
-    } else if (adv.spanMode === 'event') { const e = evs[clamp(evs.length - 1 - adv.recvEv, 0, evs.length - 1)]; an.spanEndId = e.id; }
+    const endEv = evs[evs.length - 1];
+    let e = null;
+    if (adv.spanMode === 'len' && adv.recvLen > 0) e = spanEventNear(an, endEv.pos - adv.recvLen, tr);
+    else if (adv.spanMode === 'event') e = evs[clamp(evs.length - 1 - adv.recvEv, 0, evs.length - 1)];
+    if (e) an.spanEndId = e.id;
   }
   const si = evs.findIndex(e => e.id === an.spanStartId), ei = evs.findIndex(e => e.id === an.spanEndId);
   if (ei < si) an.spanEndId = an.spanStartId;
 }
+
+/* Con fibra de lanzamiento, el evento de inicio de tramo cuenta en la pérdida y en el estado (manual p. 58) */
+export function includesStart(an, settings) { return !!settings.includeStart || !!(an && an.launchSpan); }
 
 export function evTypeName(ev) {
   return ({ launch: 'Nivel de emisión', reflective: 'Evento reflexivo', nonreflective: 'Evento no reflexivo', positive: 'Evento positivo (ganancia)', merged: 'Evento combinado', end: ev.reflective ? 'Final de fibra (reflexivo)' : 'Final de fibra (no reflexivo)', analysisEnd: 'Final del análisis' })[ev.type] || ev.type;
@@ -93,7 +126,7 @@ export function evTypeName(ev) {
 /* Construye las filas de la tabla de eventos, con secciones de fibra, tramo y estado */
 export function buildRows(tr, settings, showSections = true) {
   const an = tr.analysis; if (!an) return { rows: [], span: null };
-  const evs = an.events, thr = settings.thr;
+  const evs = an.events, thr = settings.thr, wl = tr.wl, incStart = includesStart(an, settings);
   const si = Math.max(0, evs.findIndex(e => e.id === an.spanStartId));
   let ei = evs.findIndex(e => e.id === an.spanEndId); if (ei < 0) ei = evs.length - 1;
   const startPos = evs[si].pos;
@@ -103,12 +136,12 @@ export function buildRows(tr, settings, showSections = true) {
   const evalEvent = (ev, i) => {
     const f = {};
     const isSpanEdge = i === si || i === ei;
-    if (isSpanEdge && !((i === si && settings.includeStart) || (i === ei && settings.includeEnd))) return f;
+    if (isSpanEdge && !((i === si && incStart) || (i === ei && settings.includeEnd))) return f;
     if (ev.type === 'nonreflective' || ev.type === 'positive' || (ev.type === 'merged' && ev.refl == null)) {
-      if (thr.splice.on && ev.loss != null && Math.abs(ev.loss) > thr.splice.v) f.loss = true;
+      if (thr.splice.on && ev.loss != null && Math.abs(ev.loss) > thrV(thr.splice, wl)) f.loss = true;
     } else {
-      if (thr.conn.on && ev.loss != null && ev.loss > thr.conn.v) f.loss = true;
-      if (thr.refl.on && ev.refl != null && ev.refl > thr.refl.v) f.refl = true;
+      if (thr.conn.on && ev.loss != null && ev.loss > thrV(thr.conn, wl)) f.loss = true;
+      if (thr.refl.on && ev.refl != null && ev.refl > thrV(thr.refl, wl)) f.refl = true;
     }
     return f;
   };
@@ -130,13 +163,13 @@ export function buildRows(tr, settings, showSections = true) {
       const att = len > 0 ? loss / len : 0;
       const secExcluded = (i - 1) < si || i > ei;
       const f = {};
-      if (!secExcluded && thr.att.on && len > 0.002 && att > thr.att.v[tr.wl]) f.att = true;
+      if (!secExcluded && thr.att.on && len > 0.002 && att > thrV(thr.att, wl)) f.att = true;
       if (!secExcluded) { cum += loss; if (f.att) spanFail = true; }
       if (showSections) rows.push({ kind: 'section', from: i - 1, to: i, len, loss, att, excluded: secExcluded, fail: f, cum: secExcluded ? null : cum, x0: prev.pos, x1: ev.pos });
     }
     const f = excluded ? {} : evalEvent(ev, i);
     if (!excluded && ev.loss != null) {
-      const edgeExcluded = (i === si && !settings.includeStart) || (i === ei && !settings.includeEnd);
+      const edgeExcluded = (i === si && !incStart) || (i === ei && !settings.includeEnd);
       if (!edgeExcluded) cum += ev.loss;
     }
     if (f.loss || f.refl) spanFail = true;
@@ -148,10 +181,10 @@ export function buildRows(tr, settings, showSections = true) {
   const spanLoss = rows.filter(r => !r.excluded && r.cum != null).reduce((m, r) => r.cum, 0);
   const orl = computeORL(tr, settings, startPos, evs[ei].pos + (evs[ei].type === 'end' ? tr.w * 2 : 0), si, ei);
   const sf = {};
-  if (thr.spanLoss.on && spanLoss > thr.spanLoss.v) sf.loss = true;
-  if (thr.spanLenMin.on && spanLen < thr.spanLenMin.v) sf.len = true;
-  if (thr.spanLenMax.on && spanLen > thr.spanLenMax.v) sf.len = true;
-  if (thr.orl.on && orl < thr.orl.v) sf.orl = true;
+  if (thr.spanLoss.on && spanLoss > thrV(thr.spanLoss, wl)) sf.loss = true;
+  if (thr.spanLenMin.on && spanLen < thrV(thr.spanLenMin, wl)) sf.len = true;
+  if (thr.spanLenMax.on && spanLen > thrV(thr.spanLenMax, wl)) sf.len = true;
+  if (thr.orl.on && orl < thrV(thr.orl, wl)) sf.orl = true;
   const anyThr = thr.splice.on || thr.conn.on || thr.refl.on || thr.att.on || thr.spanLoss.on || thr.spanLenMin.on || thr.spanLenMax.on || thr.orl.on;
   const status = !anyThr ? 'unknown' : (spanFail || sf.loss || sf.len || sf.orl) ? 'fail' : 'pass';
   return { rows, span: { len: spanLen, loss: spanLoss, orl, fail: sf, status, si, ei, startPos } };
@@ -166,7 +199,7 @@ export function computeORL(tr, settings, x1, x2, si, ei) {
   const evs = tr.analysis ? tr.analysis.events : [];
   evs.forEach((ev, i) => {
     if (ev.refl == null || ev.pos < x1 - 1e-6 || ev.pos > x2 + 1e-6) return;
-    if (si != null && ((i === si && !settings.includeStart) || (i === ei && !settings.includeEnd))) return;
+    if (si != null && ((i === si && !includesStart(tr.analysis, settings)) || (i === ei && !settings.includeEnd))) return;
     const lb = tr.L0 - lastFinite(Math.max(0, ev.pos - 1e-7));
     R += Math.pow(10, ev.refl / 10) * Math.pow(10, -2 * lb / 10);
   });

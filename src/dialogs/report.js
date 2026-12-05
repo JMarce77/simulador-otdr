@@ -1,6 +1,6 @@
 import { emit } from '../events.js';
 import { buildRows, computeORL, evTypeName, globalStatus, measure4pt, measureSection } from '../core/analysis.js';
-import { ALL_WLS, DEVICE, IDENT_FIELDS, PORTS, fmtPulse } from '../core/constants.js';
+import { DEVICE, IDENT_FIELDS, PORTS, fmtPulse, thrV } from '../core/constants.js';
 import { esc } from '../core/util.js';
 import { msgBox, openDialog, val } from './dialog.js';
 import { S } from '../state.js';
@@ -64,8 +64,11 @@ function reportHTML(m) {
   }
   if (sec.macro && m.macros.length) h += `<h2>Tabla de macrocurvaturas</h2><table><tr><th>Ubicación (${U})</th><th>Pérdida delta (dB)</th><th>Longitudes de onda</th></tr>${m.macros.map(x => `<tr><td>${fmtDist(x.pos)}</td><td>${f3(x.delta)}</td><td>${x.wlA} / ${x.wlB} nm</td></tr>`).join('')}</table>`;
   if (sec.thresholds) {
-    const t = st.thr; const on = (o) => o.on ? '' : ' (desactivado)';
-    h += `<h2>Umbrales de correcto/incorrecto</h2><div class="grid2">${[['Pérdida por empalme', `${t.splice.v.toFixed(3)} dB${on(t.splice)}`], ['Pérdida por conector', `${t.conn.v.toFixed(3)} dB${on(t.conn)}`], ['Reflectancia', `${t.refl.v.toFixed(1)} dB${on(t.refl)}`], ['Atenuación de sección', `${ALL_WLS.map(w => w + ': ' + t.att.v[w].toFixed(3)).join(' · ')} dB/km${on(t.att)}`], ['Pérdida del tramo', `${t.spanLoss.v.toFixed(3)} dB${on(t.spanLoss)}`], ['Longitud del tramo', `${fmtDist(t.spanLenMin.v)} – ${fmtDist(t.spanLenMax.v)} ${U}${t.spanLenMin.on || t.spanLenMax.on ? '' : ' (desactivado)'}`], ['ORL del tramo', `${t.orl.v.toFixed(1)} dB${on(t.orl)}`]].map(([k, v]) => `<div class="kv"><b>${k}</b><span>${v}</span></div>`).join('')}</div>`;
+    const t = st.thr, wls = reportTraces(m); const on = (o) => o.on ? '' : ' (desactivado)';
+    // Un único valor si coincide en todas las longitudes de onda; si no, uno por longitud de onda
+    const vals = (o, fmt) => { const v = wls.map(w => fmt(thrV(o, w))); return new Set(v).size === 1 ? v[0] : wls.map((w, i) => `${w}: ${v[i]}`).join(' · '); };
+    const n3 = (v) => v.toFixed(3), n1 = (v) => v.toFixed(1);
+    h += `<h2>Umbrales de correcto/incorrecto</h2><div class="grid2">${[['Pérdida por empalme', `${vals(t.splice, n3)} dB${on(t.splice)}`], ['Pérdida por conector', `${vals(t.conn, n3)} dB${on(t.conn)}`], ['Reflectancia', `${vals(t.refl, n1)} dB${on(t.refl)}`], ['Atenuación de sección', `${vals(t.att, n3)} dB/km${on(t.att)}`], ['Pérdida del tramo', `${vals(t.spanLoss, n3)} dB${on(t.spanLoss)}`], ['Longitud del tramo', `${vals(t.spanLenMin, fmtDist)} – ${vals(t.spanLenMax, fmtDist)} ${U}${t.spanLenMin.on || t.spanLenMax.on ? '' : ' (desactivado)'}`], ['ORL del tramo', `${vals(t.orl, n1)} dB${on(t.orl)}`]].map(([k, v]) => `<div class="kv"><b>${k}</b><span>${v}</span></div>`).join('')}</div>`;
   }
   if (sec.config) h += `<h2>Configuración de la prueba</h2><div class="grid2">${reportTraces(m).map(w => `<div class="kv"><b>${w} nm — IOR / retrodispersión</b><span>${st.ior[w].toFixed(6)} / ${st.rbs[w].toFixed(2)} dB</span></div>`).join('')}${[['Factor helicoidal', st.helix.toFixed(2) + ' %'], ['Umbral pérdida por empalme', st.det.splice.toFixed(3) + ' dB'], ['Umbral de reflectancia', st.det.refl.toFixed(1) + ' dB'], ['Umbral de final de fibra', st.det.eof.toFixed(3) + ' dB'], ['Pérdida delta por macrocurvatura', st.macro.enabled ? st.macro.delta.toFixed(3) + ' dB' : 'desactivada']].map(([k, v]) => `<div class="kv"><b>${k}</b><span>${v}</span></div>`).join('')}</div>`;
   h += `<p style="margin-top:20px;color:#666;font-size:10px">Generado por el simulador OTDR MaxTester 700B · ${new Date().toLocaleString('es')}</p></body></html>`;

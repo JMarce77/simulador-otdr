@@ -1,4 +1,4 @@
-import { DUR_ITEMS, PULSE_ITEMS, RANGE_ITEMS, factoryAdv, factoryPrefs, factorySettings } from './core/constants.js';
+import { DUR_ITEMS, PULSE_ITEMS, RANGE_ITEMS, factoryAdv, factoryPrefs, factorySettings, normalizeSettings } from './core/constants.js';
 import { clone } from './core/util.js';
 import { LS } from './storage/localStore.js';
 
@@ -13,7 +13,7 @@ export const S = {
   params: { common: { r: 1, p: 2, d: 2 }, perWl: {} },
   auto: false, rt: false,
   adv: Object.assign(factoryAdv(), LS.get('adv', {})),
-  nextSettings: Object.assign(factorySettings(), LS.get('nextSettings', {})),
+  nextSettings: normalizeSettings(Object.assign(factorySettings(), LS.get('nextSettings', {}))),
   nextIdent: LS.get('nextIdent', {}),
   prefs: Object.assign(factoryPrefs(), LS.get('prefs', {})),
   meas: null, ref: null,

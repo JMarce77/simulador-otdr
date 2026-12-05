@@ -1,5 +1,5 @@
 import { analyzeMeasurement, buildRows, detectMacrobends } from '../core/analysis.js';
-import { ALL_WLS, UNITS, factorySettings } from '../core/constants.js';
+import { ALL_WLS, THR_KEYS, UNITS, factorySettings, normalizeSettings } from '../core/constants.js';
 import { clamp, clone } from '../core/util.js';
 import { askBox, chk, msgBox, num, openDialog } from './dialog.js';
 import { S } from '../state.js';
@@ -41,7 +41,8 @@ export function restoreSpan(an, kp) {
 export async function dlgConfigTest() {
   const hasCur = S.meas && !S.meas.rt && Object.values(S.meas.traces).some(t => t.analysis);
   let target = hasCur ? 'cur' : 'next';
-  let work = clone(target === 'cur' ? S.meas.settings : S.nextSettings);
+  const load = () => normalizeSettings(clone(target === 'cur' ? S.meas.settings : S.nextSettings));
+  let work = load();
   let wl = ALL_WLS.includes(S.cur.wl) ? S.cur.wl : S.selWl;
   const U = UNITS[S.prefs.unit];
   const thrRow = (id, label, unit) => `<label class="chk-line"><input type="checkbox" id="t_${id}_on"> ${label}</label><input type="number" step="0.001" id="t_${id}"><span class="note-small">${unit}</span>`;
@@ -77,25 +78,27 @@ export async function dlgConfigTest() {
       <p class="note-small" style="margin-top:10px;">Cambiar los umbrales de detección de la traza actual conlleva un nuevo análisis: se perderán los cambios manuales. El umbral de final de fibra también lo usa la configuración automática (AUTO).</p>
     </div>
     <div class="dlg-pane" data-pane="pf">
+      <div class="form-grid" style="margin-bottom:10px;"><label>Longitud de onda</label><select id="t_wl">${ALL_WLS.map(w => `<option value="${w}">${w} nm</option>`).join('')}</select></div>
       <div class="form-grid" style="grid-template-columns: 250px 120px 1fr;">
-        ${thrRow('splice', 'Pérdida por empalme', 'dB')}${thrRow('conn', 'Pérdida por conector', 'dB')}${thrRow('refl', 'Reflectancia', 'dB')}
-        <label class="chk-line"><input type="checkbox" id="t_att_on"> Atenuación de sección de fibra</label><input type="number" step="0.001" id="t_att"><span class="note-small">dB/km (a la longitud de onda seleccionada)</span>
+        ${thrRow('splice', 'Pérdida por empalme', 'dB')}${thrRow('conn', 'Pérdida por conector', 'dB')}${thrRow('refl', 'Reflectancia', 'dB')}${thrRow('att', 'Atenuación de sección de fibra', 'dB/km')}
         ${thrRow('spanLoss', 'Pérdida del tramo', 'dB')}${thrRow('spanLenMin', 'Longitud del tramo mín.', U.label)}${thrRow('spanLenMax', 'Longitud del tramo máx.', U.label)}${thrRow('orl', 'ORL del tramo (mín.)', 'dB')}
       </div>
+      <p class="note-small" style="margin-top:8px;">Los valores se definen para la longitud de onda seleccionada. Marcar o desmarcar una casilla afecta a todas las longitudes de onda.</p>
+      <button class="mini-btn" id="t_copyWl" style="margin-top:6px;">Copiar a otras longitudes de onda...</button>
     </div>`;
   const fill = (box) => {
-    box.querySelector('#c_wl').value = wl;
+    box.querySelector('#c_wl').value = wl; box.querySelector('#t_wl').value = wl;
     box.querySelector('#c_ior').value = work.ior[wl].toFixed(6);
     box.querySelector('#c_rbs').value = work.rbs[wl].toFixed(2);
     box.querySelector('#c_helix').value = work.helix.toFixed(2);
     box.querySelector('#c_incS').checked = work.includeStart; box.querySelector('#c_incE').checked = work.includeEnd;
     box.querySelector('#c_mac').checked = work.macro.enabled; box.querySelector('#c_macD').value = work.macro.delta.toFixed(3);
     box.querySelector('#d_spl').value = work.det.splice.toFixed(3); box.querySelector('#d_ref').value = work.det.refl.toFixed(1); box.querySelector('#d_eof').value = work.det.eof.toFixed(3);
-    for (const k of ['splice', 'conn', 'refl', 'spanLoss', 'spanLenMin', 'spanLenMax', 'orl']) {
+    for (const k of THR_KEYS) {
+      const v = work.thr[k].v[wl];
       box.querySelector(`#t_${k}_on`).checked = work.thr[k].on;
-      box.querySelector(`#t_${k}`).value = (k.startsWith('spanLen') ? work.thr[k].v * U.f : work.thr[k].v).toFixed(k === 'refl' || k === 'orl' ? 1 : 3);
+      box.querySelector(`#t_${k}`).value = (k.startsWith('spanLen') ? v * U.f : v).toFixed(k === 'refl' || k === 'orl' ? 1 : 3);
     }
-    box.querySelector('#t_att_on').checked = work.thr.att.on; box.querySelector('#t_att').value = work.thr.att.v[wl].toFixed(3);
   };
   const read = (box) => {
     work.ior[wl] = clamp(num(box, 'c_ior', work.ior[wl]), 1.3, 1.7);
@@ -104,17 +107,34 @@ export async function dlgConfigTest() {
     work.includeStart = chk(box, 'c_incS'); work.includeEnd = chk(box, 'c_incE');
     work.macro.enabled = chk(box, 'c_mac'); work.macro.delta = Math.max(0.01, num(box, 'c_macD', 0.5));
     work.det.splice = Math.max(0.01, num(box, 'd_spl', 0.02)); work.det.refl = clamp(num(box, 'd_ref', -72), -80, -11); work.det.eof = clamp(num(box, 'd_eof', 5), 1, 20);
-    for (const k of ['splice', 'conn', 'refl', 'spanLoss', 'spanLenMin', 'spanLenMax', 'orl']) {
-      work.thr[k].on = chk(box, `t_${k}_on`); const v = num(box, `t_${k}`, work.thr[k].v); work.thr[k].v = k.startsWith('spanLen') ? v / U.f : v;
+    for (const k of THR_KEYS) {
+      const t = work.thr[k], scale = k.startsWith('spanLen') ? U.f : 1;
+      t.on = chk(box, `t_${k}_on`);
+      let v = num(box, `t_${k}`, t.v[wl] * scale) / scale;
+      if (k !== 'refl') v = Math.max(0, v);
+      t.v[wl] = v;
     }
-    work.thr.att.on = chk(box, 't_att_on'); work.thr.att.v[wl] = Math.max(0, num(box, 't_att', work.thr.att.v[wl]));
   };
   const r = await openDialog({
     title: 'Configuración de la prueba', html, width: 700,
     onOpen: (box) => {
       fill(box);
-      box.querySelector('#c_wl').addEventListener('change', (e) => { read(box); wl = +e.target.value; fill(box); });
-      box.querySelector('#c_target').addEventListener('change', (e) => { target = e.target.value; work = clone(target === 'cur' ? S.meas.settings : S.nextSettings); fill(box); });
+      for (const id of ['#c_wl', '#t_wl']) box.querySelector(id).addEventListener('change', (e) => { read(box); wl = +e.target.value; fill(box); });
+      box.querySelector('#t_copyWl').addEventListener('click', async () => {
+        read(box);
+        const others = ALL_WLS.filter(w => w !== wl);
+        const rr = await openDialog({
+          title: 'Copiar a otras longitudes de onda', width: 380,
+          html: `<p>Copiar los umbrales de <b>${wl} nm</b> a:</p>${others.map(w => `<label class="chk-line"><input type="checkbox" class="cw" value="${w}"> ${w} nm</label>`).join('')}`,
+          buttons: [{ label: 'Seleccionar todo', left: true, keepOpen: true, action: (b) => b.querySelectorAll('.cw').forEach(c => { c.checked = true; }) }, { label: 'Aceptar', value: 'ok', primary: true }, { label: 'Cancelar', value: 'c' }],
+        });
+        if (rr.value !== 'ok') return;
+        const dest = [...rr.box.querySelectorAll('.cw')].filter(c => c.checked).map(c => +c.value);
+        if (!dest.length) return;
+        for (const k of THR_KEYS) for (const w of dest) work.thr[k].v[w] = work.thr[k].v[wl];
+        toast(`Umbrales de ${wl} nm copiados a ${dest.join(', ')} nm`);
+      });
+      box.querySelector('#c_target').addEventListener('change', (e) => { target = e.target.value; work = load(); fill(box); });
       box.querySelector('#c_iorDist').addEventListener('click', async () => {
         if (target !== 'cur') return msgBox('Esta función calcula el IOR a partir de la longitud del tramo de la adquisición actual. Seleccione «Adquisición actual».');
         const tr = S.meas.traces[wl]; if (!tr || !tr.analysis) return msgBox(`No hay traza analizada a ${wl} nm.`);
@@ -128,7 +148,15 @@ export async function dlgConfigTest() {
       });
     },
     buttons: [
-      { label: 'Volver a conf. de fábrica', left: true, keepOpen: true, action: (box) => { work = factorySettings(); fill(box); } },
+      { label: 'Volver a conf. de fábrica', left: true, keepOpen: true, action: (box) => {
+        // Solo reinicia los valores de la pestaña visible (manual p. 36, 38 y 46)
+        read(box);
+        const f = factorySettings(), pane = box.querySelector('.dlg-tab.active')?.dataset.pane;
+        if (pane === 'span') { work.ior = f.ior; work.rbs = f.rbs; work.helix = f.helix; work.includeStart = f.includeStart; work.includeEnd = f.includeEnd; work.macro = f.macro; }
+        else if (pane === 'det') work.det = f.det;
+        else if (pane === 'pf') work.thr = f.thr;
+        fill(box);
+      } },
       { label: 'Copiar a la otra adquisición', keepOpen: true, action: async (box) => {
         read(box);
         if (!hasCur) return msgBox('No hay adquisición actual a la que copiar.');

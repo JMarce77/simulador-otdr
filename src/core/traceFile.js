@@ -1,5 +1,5 @@
 import { analyzeMeasurement, bumpEventId } from './analysis.js';
-import { DEVICE, WL, factoryAdv, factorySettings } from './constants.js';
+import { DEVICE, WL, factoryAdv, factorySettings, normalizeSettings } from './constants.js';
 import { clone } from './util.js';
 
 /* =====================================================================
@@ -18,6 +18,7 @@ export function serializeMeas(m) {
 }
 export function deserializeMeas(o) {
   const m = clone(o);
+  if (m.settings) normalizeSettings(m.settings);
   for (const t of Object.values(m.traces)) { t.y = Float32Array.from(t.y); t.has = true; if (t.analysis) t.analysis.events.forEach(e => { bumpEventId(e.id); }); }
   return m;
 }

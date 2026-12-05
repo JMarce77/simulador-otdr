@@ -76,18 +76,39 @@ export function factorySettings() {
     macro: { enabled: true, delta: 0.50 },
     det: { splice: 0.020, refl: -72.0, eof: 5.000 },
     thr: {
-      splice: { on: true, v: 0.300 }, conn: { on: true, v: 0.750 }, refl: { on: true, v: -40.0 },
+      splice: { on: true, v: perWl(0.300) }, conn: { on: true, v: perWl(0.750) }, refl: { on: true, v: perWl(-40.0) },
       att: { on: true, v: { 1310: 0.400, 1550: 0.300, 1625: 0.350 } },
-      spanLoss: { on: false, v: 15.000 }, spanLenMin: { on: false, v: 0.0 }, spanLenMax: { on: false, v: 50.0 },
-      orl: { on: true, v: 27.0 },
+      spanLoss: { on: false, v: perWl(15.000) }, spanLenMin: { on: false, v: perWl(0.0) }, spanLenMax: { on: false, v: perWl(50.0) },
+      orl: { on: true, v: perWl(27.0) },
     },
   };
+}
+
+/* ---------------- Umbrales de correcto/incorrecto por longitud de onda (manual p. 44) ----------------
+   La casilla (on) es común a todas las longitudes de onda; el valor (v) se define para cada una. */
+export const THR_KEYS = ['splice', 'conn', 'refl', 'att', 'spanLoss', 'spanLenMin', 'spanLenMax', 'orl'];
+function perWl(v) { return { 1310: v, 1550: v, 1625: v }; }
+/* Valor del umbral a una longitud de onda (admite el formato antiguo con un único valor) */
+export function thrV(t, wl) {
+  if (typeof t.v === 'number') return t.v;
+  return t.v[wl] ?? t.v[1310] ?? Object.values(t.v)[0];
+}
+/* Convierte los umbrales de archivos y ajustes anteriores (un valor común) al formato por longitud de onda */
+export function normalizeSettings(settings) {
+  const f = factorySettings();
+  settings.thr = { ...f.thr, ...(settings.thr || {}) };
+  for (const k of THR_KEYS) {
+    const t = settings.thr[k];
+    if (typeof t.v === 'number') t.v = perWl(t.v);
+    else t.v = { ...f.thr[k].v, ...t.v };
+  }
+  return settings;
 }
 export function factoryAdv() { return { spanMode: 'len', launchOn: false, launchLen: 0.0, launchEv: 2, recvOn: false, recvLen: 0.0, recvEv: 1, firstConn: false, perWl: false, highRes: false, keepAuto: false, optRange: false }; }
 export function factoryPrefs() {
   return {
     unit: 'km', defaultView: 'Resumen', allowRef: false, reportOnSave: false, askName: false, format: 'trc', autoSave: false,
-    namePrefix: 'Fibra', nextNum: 1, digits: 3,
+    namePrefix: 'Fibra', nextNum: 1, digits: 1,   // formato de sufijo «#» (manual p. 21)
     grid: true, blackBg: false, overview: true, showSections: true, zoomOnSelect: true, showFileName: true,
     repType: 'PDF', repTraces: 'Todas',
     repSec: { global: true, general: true, locations: true, results: true, graph: true, markers: true, events: true, macro: true, thresholds: true, params: true, config: true },

@@ -1,4 +1,4 @@
-import { factorySettings } from '../core/constants.js';
+import { ALL_WLS, factorySettings, thrV } from '../core/constants.js';
 import { globalStatus } from '../core/analysis.js';
 
 /* =====================================================================
@@ -149,7 +149,7 @@ export const LEVELS = [
     objective: 'Aceptar o rechazar un enlace según umbrales, usar fibras de lanzamiento, mediciones manuales, IOR y trazas de referencia.',
     setup: { scenario: 'feeder', connected: { SM: true, SMLIVE: false }, dirty: false, live: false },
     steps: [
-      { id: 'thr', text: 'En «Config. prueba...» › Umbrales, fija el umbral de pérdida de empalme en 0,10 dB o menos.', test: ({ S }) => settingsInUse(S).some(s => s.thr.splice.on && s.thr.splice.v <= 0.1) },
+      { id: 'thr', text: 'En «Config. prueba...» › Umbrales, fija el umbral de pérdida de empalme en 0,10 dB o menos.', test: ({ S }) => settingsInUse(S).some(s => s.thr.splice.on && ALL_WLS.some(w => thrV(s.thr.splice, w) <= 0.1)) },
       { id: 'fail', on: 'acquired', text: 'Mide el alimentador de 12 km: el resultado global debe ser «Incorrecto». Busca qué eventos fallan.', test: ({ data }) => acquiredWith(data, { scenario: 'feeder' }) && globalStatus(data.meas) === 'fail' },
       { id: 'launch', text: 'Con el botón «...» de la pestaña OTDR, activa la fibra de lanzamiento.', test: ({ S }) => S.adv.launchOn || !!(S.meas && S.meas.adv && S.meas.adv.launchOn) },
       { id: 'lsa', text: 'En «Mediciones», elige el modo «Sección» y mide la atenuación entre dos marcadores (LSA).', test: ({ S }) => S.tab === 'Mediciones' && S.measMode === 'section' },
