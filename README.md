@@ -8,6 +8,19 @@ Abra **`Simulador OTDR.html`** con doble clic: es un único archivo autocontenid
 
 El **panel del instructor**, a la derecha del equipo, permite elegir la fibra bajo prueba, ensuciar el conector frontal, simular tráfico activo y conectar o desconectar los puertos SM / SM Live.
 
+### Práctica guiada (6 niveles)
+
+La columna derecha incluye una **práctica guiada** de menos a más:
+
+1. Conocer el equipo
+2. Primera medición guiada
+3. Interpretar la traza
+4. Parámetros de adquisición
+5. Diagnóstico de fallos
+6. Certificación y análisis avanzado
+
+Cada nivel tiene un botón **Preparar práctica y empezar**, que configura la fibra y los puertos. Los pasos se comprueban automáticamente a medida que el alumno usa el equipo y hay que seguirlos en orden. Al final hay preguntas de control con explicación. El progreso se guarda en el navegador y se puede reiniciar por nivel.
+
 ### Exportar e importar trazas
 
 En **Menú principal › Archivo**, *Exportar JSON...* descarga la medición actual (todas sus trazas, análisis, configuración e identificación) como archivo `.json`, y *Importar JSON...* la vuelve a cargar en cualquier navegador. Así los alumnos pueden entregar sus trazas o compartirlas. El archivo lleva una cabecera `format`/`version` para que las versiones futuras del simulador sigan leyendo los archivos antiguos.
@@ -39,6 +52,8 @@ src/
     util.js
   ui/                   gráfico, herramientas, pestañas, adquisición, menú, hardware
   dialogs/              Config. prueba, Pref. usuario, Identificación, informes, edición de eventos
+  practice/             práctica guiada: niveles (levels.js), motor puro (engine.js) y panel (panel.js)
+  events.js             bus de eventos de la aplicación (medir, guardar, exportar...)
   storage/              persistencia (localStorage con respaldo en memoria) y archivos .trc
 tests/                  pruebas Vitest de core/
 ```

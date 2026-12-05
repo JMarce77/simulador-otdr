@@ -1,3 +1,4 @@
+import { emit } from '../events.js';
 import { buildRows, computeORL, evTypeName, globalStatus, measure4pt, measureSection } from '../core/analysis.js';
 import { ALL_WLS, DEVICE, IDENT_FIELDS, PORTS, fmtPulse } from '../core/constants.js';
 import { esc } from '../core/util.js';
@@ -97,7 +98,8 @@ export async function generateReport(fromSave) {
     if (r.value !== 'ok') return;
     type = val(r.box, 'rp_type'); name = `${val(r.box, 'rp_name').trim() || base}.${type === 'XML' ? 'xml' : 'pdf'}`;
   }
-  if (type === 'XML') { download(name, reportXML(m), 'application/xml'); toast(`Informe XML generado: ${name}`); return; }
+  if (type === 'XML') { download(name, reportXML(m), 'application/xml'); toast(`Informe XML generado: ${name}`); emit('report', { name, type }); return; }
+  emit('report', { name, type });
   const html = reportHTML(m);
   const w = window.open('', '_blank');
   if (w) { w.document.open(); w.document.write(html); w.document.close(); toast(`Informe generado: ${name}`); }

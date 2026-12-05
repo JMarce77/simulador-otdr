@@ -1,3 +1,4 @@
+import { emit } from '../events.js';
 import { analyzeTrace, autoConfigure, detectMacrobends } from '../core/analysis.js';
 import { DUR_ITEMS, PORTS, PULSE_ITEMS, RANGE_ITEMS } from '../core/constants.js';
 import { makeModel, sampleTrace, traceFromModel } from '../core/model.js';
@@ -125,6 +126,7 @@ function completeAcquisition(stopped) {
   const dv = S.prefs.defaultView;
   if (dv !== 'Gráfico') setTab(dv); else if (!S.graphFull) setGraphFull(true);
   if (S.prefs.autoSave) saveMeasurement(true);
+  emit('acquired', { meas, fiber: fiberOf(S.port), port: S.port, stopped: !!stopped });
 }
 
 function startRT() {
@@ -139,6 +141,7 @@ function startRT() {
     S.cur = { src: 'main', wl: S.selWl };
     renderStart(); setLed(); renderWlList(); renderPanel(S.tab); tickRT();
     toast('Tiempo real: la traza se actualiza sin promediar');
+    emit('rt', { wl: S.selWl });
   })();
 }
 function tickRT() {

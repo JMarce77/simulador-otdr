@@ -1,3 +1,4 @@
+import { emit } from '../events.js';
 import { TraceFileError, deserializeMeas, measFromJSON, measToJSON, serializeMeas } from '../core/traceFile.js';
 import { PORTS } from '../core/constants.js';
 import { esc } from '../core/util.js';
@@ -40,7 +41,7 @@ export async function saveMeasurement(auto, saveAs) {
   db[name] = serializeMeas(m);
   if (!LS.set('files', db)) { m.saved = false; await msgBox('Memoria insuficiente: no se pudo guardar. Elimine archivos desde el cuadro Abrir.'); return false; }
   if (usedAuto && name === proposedName()) { S.prefs.nextNum++; LS.set('prefs', S.prefs); }
-  toast(`Archivo guardado: ${name}`); drawAll();
+  toast(`Archivo guardado: ${name}`); drawAll(); emit('save', { name });
   if (S.prefs.reportOnSave) generateReport(true);
   return true;
 }
@@ -74,7 +75,7 @@ export async function dlgOpen(asRef) {
   const m = deserializeMeas(db[name]);
   if (type === 'ref') { S.ref = m; toast(`Referencia abierta: ${name}`); drawAll(); return; }
   if (!(await confirmUnsaved())) return;
-  loadMeasurement(m); toast(`Archivo abierto: ${name}`);
+  loadMeasurement(m); toast(`Archivo abierto: ${name}`); emit('open', { name });
 }
 function loadMeasurement(m) {
   S.meas = m; const wl = m.order[0] || Number(Object.keys(m.traces)[0]);
@@ -96,7 +97,7 @@ export async function exportJSON() {
   try { text = measToJSON(S.meas); } catch (e) { if (e instanceof TraceFileError) return msgBox(esc(e.message)); throw e; }
   const name = (S.meas.name || proposedName()).replace(/.(trc|sor)$/i, '') + '.json';
   download(name, text, 'application/json');
-  toast(`Medición exportada: ${name}`);
+  toast(`Medición exportada: ${name}`); emit('export', { name });
 }
 export function importJSON() {
   const input = document.createElement('input');

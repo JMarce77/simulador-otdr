@@ -25,6 +25,7 @@ import './dialogs/report.js';
 import './dialogs/eventEdit.js';
 import './ui/menu.js';
 import './ui/hardware.js';
+import './practice/panel.js';
 import { analyzeMeasurement } from './core/analysis.js';
 import { factoryAdv, factorySettings } from './core/constants.js';
 import { makeModel, sampleTrace, traceFromModel } from './core/model.js';
@@ -56,8 +57,8 @@ function synthesize(name, scenario, wls, prm) {
 }
 function fitDevice() {
   const dev = $('#device'), sc = $('#deviceScaler');
-  // Espacio fijo (sin escalar): panel del instructor 230 + separación 18 + márgenes del cuerpo + botón POWER
-  const s = clamp(Math.min((window.innerWidth - 310) / dev.offsetWidth, (window.innerHeight - 40) / dev.offsetHeight), 0.4, 1);
+  // Espacio fijo (sin escalar): columna lateral 300 + separación 18 + márgenes del cuerpo + botón POWER
+  const s = clamp(Math.min((window.innerWidth - 380) / dev.offsetWidth, (window.innerHeight - 40) / dev.offsetHeight), 0.4, 1);
   dev.style.transformOrigin = 'top left'; dev.style.transform = `scale(${s})`;
   sc.style.width = (dev.offsetWidth * s) + 'px'; sc.style.height = (dev.offsetHeight * s) + 'px';}
 function init() {

@@ -34,3 +34,4 @@ Pie de barra azul: los 3 botones circulares i (azul), ? (azul) y ✕ (rojo)."
 - `src/core/` es lógica pura (modelo físico y análisis) y no puede importar de `ui/`, `dialogs/`, `storage/` ni `state.js`: recibe la configuración y la fibra (`fiber = { scenario, connected, dirty, live }`) como parámetros.
 - Tras cambiar el modelo o el análisis, ejecute `npm test` y añada o ajuste pruebas en `tests/`.
 - Los identificadores de evento se generan con `nextEventId()` / `bumpEventId()` de `core/analysis.js`.
+- La práctica guiada vive fuera del equipo (columna lateral). Sus pasos se definen en `src/practice/levels.js` y se comprueban con eventos de `src/events.js` (`emit('acquired' | 'save' | 'export' | 'report' | 'open' | 'power' | 'rt')`) o con el estado `S`.
