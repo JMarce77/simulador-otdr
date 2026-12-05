@@ -14,6 +14,11 @@ export function fmtTime(s) { s = Math.max(0, Math.floor(s)); return String(Math.
 export function f3(v) { return v == null || !isFinite(v) ? '—' : v.toFixed(3); }
 export function f1(v) { return v == null || !isFinite(v) ? '—' : v.toFixed(1); }
 export function niceStep(range, target) { const raw = range / target; const p = Math.pow(10, Math.floor(log10(raw))); const n = raw / p; return (n < 1.5 ? 1 : n < 3 ? 2 : n < 7 ? 5 : 10) * p; }
+/* Descarga un texto como archivo */
+export function download(name, text, mime) {
+  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([text], { type: mime })); a.download = name;
+  document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 500);
+}
 export function measOf(src) { return src === 'ref' ? S.ref : S.meas; }
 
 /* ---------------- Trazas visibles / traza actual ---------------- */

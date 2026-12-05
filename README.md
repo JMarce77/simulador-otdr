@@ -8,6 +8,10 @@ Abra **`Simulador OTDR.html`** con doble clic: es un único archivo autocontenid
 
 El **panel del instructor**, a la derecha del equipo, permite elegir la fibra bajo prueba, ensuciar el conector frontal, simular tráfico activo y conectar o desconectar los puertos SM / SM Live.
 
+### Exportar e importar trazas
+
+En **Menú principal › Archivo**, *Exportar JSON...* descarga la medición actual (todas sus trazas, análisis, configuración e identificación) como archivo `.json`, y *Importar JSON...* la vuelve a cargar en cualquier navegador. Así los alumnos pueden entregar sus trazas o compartirlas. El archivo lleva una cabecera `format`/`version` para que las versiones futuras del simulador sigan leyendo los archivos antiguos.
+
 ## Desarrollo
 
 Requiere Node.js 20 o superior.
@@ -30,6 +34,7 @@ src/
   core/                 lógica pura, sin DOM (es lo que cubren las pruebas)
     constants.js        datos del equipo, longitudes de onda, diales, escenarios, valores de fábrica
     model.js            modelo físico de la traza (retrodispersión, Fresnel, ruido, promedio)
+    traceFile.js        formato de archivo: exportación/importación JSON con validación
     analysis.js         detección de eventos, tramo, secciones, ORL, umbrales, macrocurvaturas, LSA, AUTO
     util.js
   ui/                   gráfico, herramientas, pestañas, adquisición, menú, hardware

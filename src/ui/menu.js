@@ -6,7 +6,7 @@ import { dlgIdent } from '../dialogs/ident.js';
 import { dlgPrefs } from '../dialogs/prefs.js';
 import { generateReport } from '../dialogs/report.js';
 import { S } from '../state.js';
-import { closeMeasurement, deserializeMeas, dlgOpen, proposedName, saveMeasurement, serializeMeas } from '../storage/files.js';
+import { closeMeasurement, deserializeMeas, dlgOpen, exportJSON, importJSON, proposedName, saveMeasurement, serializeMeas } from '../storage/files.js';
 import { confirmUnsaved, cycleTrace, stopAverage, stopRT } from './acquisition.js';
 import { drawAll, refreshAll, setLed } from './graph.js';
 import { toast } from './ui.js';
@@ -32,6 +32,8 @@ $$('.menu-item-3d').forEach(btn => btn.addEventListener('click', () => {
     { label: 'Guardar', fn: () => saveMeasurement(false), disabled: !S.meas },
     { label: 'Guardar como...', fn: () => saveMeasurement(false, true), disabled: !S.meas },
     { label: 'Informe...', fn: () => generateReport(false), disabled: !S.meas },
+    { label: 'Exportar JSON...', fn: exportJSON, disabled: !S.meas || S.meas.rt },
+    { label: 'Importar JSON...', fn: importJSON },
     { label: 'Cerrar medición', fn: closeMeasurement, disabled: !S.meas },
   ]);
   else if (k === 'Referencia') {

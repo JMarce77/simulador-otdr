@@ -5,15 +5,11 @@ import { msgBox, openDialog, val } from './dialog.js';
 import { S } from '../state.js';
 import { proposedName } from '../storage/files.js';
 import { drawAll, drawGraph } from '../ui/graph.js';
-import { f1, f3, fmtDist, toast, unitLabel } from '../ui/ui.js';
+import { download, f1, f3, fmtDist, toast, unitLabel } from '../ui/ui.js';
 
 /* =====================================================================
    INFORMES (PDF mediante impresión / XML) — manual cap. 9
    ===================================================================== */
-function download(name, text, mime) {
-  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([text], { type: mime })); a.download = name;
-  document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 500);
-}
 function reportTraces(m) {
   const wls = Object.keys(m.traces).map(Number).sort((a, b) => a - b).filter(w => m.traces[w].analysis);
   if (S.prefs.repTraces === 'Actual' && S.cur.src === 'main' && wls.includes(S.cur.wl)) return [S.cur.wl];

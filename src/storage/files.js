@@ -1,6 +1,6 @@
-import { bumpEventId } from '../core/analysis.js';
+import { TraceFileError, deserializeMeas, measFromJSON, measToJSON, serializeMeas } from '../core/traceFile.js';
 import { PORTS } from '../core/constants.js';
-import { clone, esc } from '../core/util.js';
+import { esc } from '../core/util.js';
 import { askBox, msgBox, openDialog, val } from '../dialogs/dialog.js';
 import { generateReport } from '../dialogs/report.js';
 import { S } from '../state.js';
@@ -9,23 +9,14 @@ import { confirmUnsaved } from '../ui/acquisition.js';
 import { drawAll, refreshAll } from '../ui/graph.js';
 import { autoMarkers } from '../ui/measTab.js';
 import { setTab } from '../ui/tabs.js';
-import { toast } from '../ui/ui.js';
+import { download, toast } from '../ui/ui.js';
 
 /* =====================================================================
    ARCHIVOS: guardar, abrir, referencia
    ===================================================================== */
 export function filesDB() { return LS.get('files', {}); }
 export function proposedName() { const p = S.prefs; return `${p.namePrefix}${String(p.nextNum).padStart(p.digits, '0')}.${p.format}`; }
-export function serializeMeas(m) {
-  const o = { ...m, traces: {} };
-  for (const [k, t] of Object.entries(m.traces)) o.traces[k] = { ...t, y: Array.from(t.y, v => Math.round(v * 1000) / 1000) };
-  return o;
-}
-export function deserializeMeas(o) {
-  const m = clone(o);
-  for (const t of Object.values(m.traces)) { t.y = Float32Array.from(t.y); t.has = true; if (t.analysis) t.analysis.events.forEach(e => { bumpEventId(e.id); }); }
-  return m;
-}
+export { serializeMeas, deserializeMeas };
 export async function saveMeasurement(auto, saveAs) {
   const m = S.meas;
   if (!m || !Object.keys(m.traces).length) { if (!auto) await msgBox('No hay ninguna medición para guardar.'); return false; }
@@ -98,3 +89,29 @@ export async function closeMeasurement() {
   S.meas = null; S.selRow = -1; S.rows = null; S.view = null; refreshAll(); toast('Medición cerrada');
 }
 
+
+/* ---------------- Exportar / importar JSON ---------------- */
+export async function exportJSON() {
+  let text;
+  try { text = measToJSON(S.meas); } catch (e) { if (e instanceof TraceFileError) return msgBox(esc(e.message)); throw e; }
+  const name = (S.meas.name || proposedName()).replace(/.(trc|sor)$/i, '') + '.json';
+  download(name, text, 'application/json');
+  toast(`Medición exportada: ${name}`);
+}
+export function importJSON() {
+  const input = document.createElement('input');
+  input.type = 'file'; input.accept = '.json,application/json';
+  input.addEventListener('change', async () => {
+    const file = input.files[0]; if (!file) return;
+    let m;
+    try { m = measFromJSON(await file.text()); } catch (e) {
+      await msgBox(`No se pudo importar «${esc(file.name)}».<br><br>${esc(e instanceof TraceFileError ? e.message : 'Error al leer el archivo.')}`, 'Importar JSON');
+      return;
+    }
+    if (!(await confirmUnsaved())) return;
+    m.name = file.name.replace(/.json$/i, '') + '.' + S.prefs.format;
+    loadMeasurement(m); drawAll();
+    toast(`Medición importada: ${file.name} (sin guardar)`);
+  });
+  input.click();
+}
