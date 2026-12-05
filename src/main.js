@@ -26,6 +26,7 @@ import './dialogs/eventEdit.js';
 import './ui/menu.js';
 import './ui/hardware.js';
 import './practice/panel.js';
+import './pwa.js';
 import { analyzeMeasurement } from './core/analysis.js';
 import { factoryAdv, factorySettings } from './core/constants.js';
 import { makeModel, sampleTrace, traceFromModel } from './core/model.js';

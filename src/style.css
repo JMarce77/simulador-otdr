@@ -472,3 +472,7 @@ table.otdr-table { width: 100%; border-collapse: collapse; font-size: 12px; }
 .pr-foot .pr-btn { flex: 1; }
 .pr-flash { animation: prFlash 1.2s ease-out; }
 @keyframes prFlash { 0% { background: #3fa56499; } 100% { background: transparent; } }
+
+/* Aviso de nueva versión (PWA) */
+#pwaUpdate { position: fixed; left: 50%; bottom: 16px; transform: translateX(-50%); z-index: 1000; display: flex; align-items: center; gap: 10px; padding: 10px 14px; border-radius: 6px; background: #1d2633; border: 1px solid #f2b705; color: #f1f4f8; font: 13px var(--font-ui); box-shadow: 0 6px 18px rgba(0,0,0,.45); }
+#pwaUpdate .pr-btn { white-space: nowrap; }

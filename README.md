@@ -6,6 +6,12 @@ Simulador didáctico del OTDR **EXFO MaxTester 700B (MAX-715B)**, que reproduce 
 
 Abra **`Simulador OTDR.html`** con doble clic: es un único archivo autocontenido y no necesita conexión ni servidor.
 
+### Instalar como aplicación (PWA)
+
+La versión publicada en GitHub Pages es una **aplicación web progresiva**: en Chrome o Edge (ordenador, Android) aparece la opción *Instalar*, y en iPhone/iPad *Compartir › Añadir a pantalla de inicio*. Una vez abierta con conexión funciona **sin internet**, a pantalla completa y en horizontal. Cuando se publica una versión nueva aparece el aviso *Hay una versión nueva del simulador* con el botón **Recargar**, para no interrumpir una práctica en curso.
+
+Los iconos se generan desde `public/favicon.svg` con `npx pwa-assets-generator`. El archivo de doble clic no usa la PWA (los service workers no funcionan en `file://`).
+
 El **panel del instructor**, a la derecha del equipo, permite elegir la fibra bajo prueba, ensuciar el conector frontal, simular tráfico activo y conectar o desconectar los puertos SM / SM Live.
 
 ### Práctica guiada (6 niveles)
