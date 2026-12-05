@@ -1,0 +1,308 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>EXFO MaxTester 700B — Simulador OTDR</title>
+</head>
+<body>
+<div id="deviceScaler">
+<div class="otdr-device" id="device">
+  <!-- Bloque superior de puertos: LED ACTIVE + OTDR FTB-700 SERIES + EUI SM / SM Live -->
+  <div class="top-port-panel">
+    <div class="port-block">
+      <div class="led-zone" title="LED ACTIVE: encendido cuando el láser emite">
+        <div class="active-led" id="activeLed"></div>
+        <span class="tiny-label">ACTIVE</span>
+      </div>
+      <div class="block-title"><b>OTDR</b><span>FTB-700 SERIES</span></div>
+      <div class="eui-pair">
+        <div class="eui-port connected" id="portSM" data-port="SM" title="Puerto OTDR monomodo (SM) — clic para conectar/desconectar el latiguillo">
+          <div class="patch-boot"></div>
+          <div class="eui-plate"><div class="eui-adapter"><div class="eui-core"></div></div></div>
+          <span class="tiny-label">SM</span>
+        </div>
+        <div class="eui-port live" id="portSMLIVE" data-port="SMLIVE" title="Puerto OTDR monomodo activo (SM Live, filtrado) — clic para conectar/desconectar">
+          <div class="patch-boot"></div>
+          <div class="eui-plate"><div class="eui-adapter"><div class="eui-core"></div></div></div>
+          <span class="tiny-label">SM Live</span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="device-body">
+    <div class="brand-row">
+      <span class="brand-logo">EXFO</span>
+      <span class="brand-model">MaxTester 700B</span>
+    </div>
+
+    <div class="screen-bezel">
+      <div class="lcd-viewport" id="lcd">
+        <div class="app-root" id="appRoot">
+
+          <!-- ================= ZONA PRINCIPAL ================= -->
+          <div class="main-workspace" id="workspace">
+            <div class="top-tab-bar">
+              <div class="tabs-group" id="tabsGroup">
+                <button class="ui-tab" data-tab="Fuente">Fuente</button>
+                <button class="ui-tab active" data-tab="OTDR">OTDR</button>
+                <button class="ui-tab" data-tab="Eventos">Eventos</button>
+                <button class="ui-tab" data-tab="Mediciones">Mediciones</button>
+                <button class="ui-tab" data-tab="Resumen">Resumen</button>
+              </div>
+              <div class="status-badge" id="statusBadge" title="Estado global correcto/incorrecto">
+                <div class="status-icon" id="statusIcon">✖</div>
+                <span class="status-text" id="statusText">Incorrecto</span>
+              </div>
+            </div>
+
+            <div class="trace-area-wrapper">
+              <div class="graph-container" id="graphContainer">
+                <div class="graph-header" id="graphHeader"></div>
+                <canvas id="otdrCanvas"></canvas>
+                <canvas id="minimapCanvas" class="overview-minimap" width="112" height="54" title="Vista general de gráficos (doble clic: vista completa)"></canvas>
+                <div class="zoom-dir-menu" id="zoomDirMenu">
+                  <button data-dir="both">↔↕ Ambos ejes</button>
+                  <button data-dir="h">↔ Horizontal</button>
+                  <button data-dir="v">↕ Vertical</button>
+                </div>
+                <div class="fs-bar" id="fsBar">
+                  <button class="mini-btn" id="fsPrevWl" title="Longitud de onda anterior">◀</button>
+                  <span id="fsWlLabel">1310 nm</span>
+                  <button class="mini-btn" id="fsNextWl" title="Longitud de onda siguiente">▶</button>
+                  <span style="flex:1; text-align:center; color:#1d4987;" id="fsParams"></span>
+                  <button class="mini-btn" id="fsRestore" title="Volver a la vista normal">▲</button>
+                </div>
+              </div>
+
+              <!-- Barra vertical: exactamente 7 iconos -->
+              <div class="graph-tools-strip" id="graphTools">
+                <button class="tool-btn-3d active-tool" data-tool="cursor" title="Modo de selección (marcadores / eventos)">
+                  <svg class="icon-svg" viewBox="0 0 24 24"><polygon points="6,3 6,19 10,15 13,21 15,20 12,14 18,14" fill="#fff" stroke="#111" stroke-width="1.5"/></svg>
+                </button>
+                <button class="tool-btn-3d" data-tool="pan" title="Mover el área de visualización">
+                  <svg class="icon-svg" viewBox="0 0 24 24"><path d="M9 11V5a1.5 1.5 0 0 1 3 0v5h1V4a1.5 1.5 0 0 1 3 0v6h1V5.5a1.5 1.5 0 0 1 3 0V14a6 6 0 0 1-6 6h-2a6 6 0 0 1-5.2-3l-2.3-4a1.5 1.5 0 0 1 2.6-1.5L9 13v-2z" fill="#fff" stroke="#111" stroke-width="1.3"/></svg>
+                </button>
+                <button class="tool-btn-3d" data-tool="zoom-box" title="Selector de zoom (mantener pulsado o clic derecho: dirección)">
+                  <svg class="icon-svg" viewBox="0 0 24 24"><rect x="3" y="4" width="12" height="10" fill="none" stroke="#333" stroke-dasharray="2,1" stroke-width="1.2"/><polygon points="3,3 7,3 3,7" fill="#d61c1c"/><circle cx="13" cy="12" r="4.5" fill="#d0ebff" stroke="#1d4987" stroke-width="1.4"/><line x1="16.5" y1="15.5" x2="20" y2="19" stroke="#85581d" stroke-width="2.2"/></svg>
+                  <span class="dir-badge" id="zoomDirBadge"></span>
+                </button>
+                <button class="tool-btn-3d" data-tool="zoom-1-1" title="Vista completa">
+                  <svg class="icon-svg" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5" fill="#e7f5ff" stroke="#1d4987" stroke-width="1.5"/><line x1="16" y1="16" x2="21" y2="21" stroke="#85581d" stroke-width="2.5"/><text x="6.2" y="13.5" font-size="7.5" font-weight="bold" fill="#111">1:1</text></svg>
+                </button>
+                <button class="tool-btn-3d" data-tool="zoom-in" title="Ampliar (+): pulse luego sobre el gráfico">
+                  <svg class="icon-svg" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="5.5" fill="#e7f5ff" stroke="#1d4987" stroke-width="1.4"/><line x1="14.5" y1="14.5" x2="19" y2="19" stroke="#85581d" stroke-width="2.2"/><path d="M10.5 8v5M8 10.5h5" stroke="#111" stroke-width="1.6"/></svg>
+                </button>
+                <button class="tool-btn-3d" data-tool="zoom-out" title="Reducir (−): pulse luego sobre el gráfico">
+                  <svg class="icon-svg" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="5.5" fill="#e7f5ff" stroke="#1d4987" stroke-width="1.4"/><line x1="14.5" y1="14.5" x2="19" y2="19" stroke="#85581d" stroke-width="2.2"/><path d="M8 10.5h5" stroke="#111" stroke-width="1.6"/></svg>
+                </button>
+                <button class="tool-btn-3d" data-tool="zoom-event" title="Ampliar el evento seleccionado">
+                  <svg class="icon-svg" viewBox="0 0 24 24"><path d="M3 19 C8 19 9 4 12 4 C15 4 16 19 21 19" fill="none" stroke="#1d4987" stroke-width="1.8"/><line x1="12" y1="3" x2="12" y2="21" stroke="#888" stroke-dasharray="2,2" stroke-width="1"/><line x1="2" y1="20" x2="22" y2="20" stroke="#333" stroke-width="1"/></svg>
+                </button>
+              </div>
+            </div>
+
+            <!-- ================= PANEL INFERIOR POR PESTAÑA ================= -->
+            <div class="bottom-controls-deck" id="deck">
+
+              <!-- OTDR -->
+              <div class="tab-panel active" data-panel="OTDR">
+                <div class="port-fiber-col">
+                  <span class="deck-label">Puerto/Fibra:</span>
+                  <div class="select-3d-wrapper">
+                    <select class="select-3d" id="portFiberSelect">
+                      <option value="SM">SM/9 µm</option>
+                      <option value="SMLIVE">SM Live/9 µm</option>
+                    </select>
+                    <div class="select-3d-arrow"></div>
+                  </div>
+                  <div class="wavelength-listbox" id="wavelengthList"></div>
+                </div>
+                <div class="dials-group">
+                  <div class="dial-module"><div class="dial-title">Alcance (km)</div><div class="dial-stage" id="dialStageRange"><div class="knob-3d" id="knobRange" title="Pulse para girar (sentido horario)"><div class="knob-face"><div class="knob-marker"></div></div></div></div></div>
+                  <div class="dial-module"><div class="dial-title">Pulso</div><div class="dial-stage" id="dialStagePulse" style="width:206px;"><div class="knob-3d knob-large" id="knobPulse" title="Pulse para girar (sentido horario)"><div class="knob-face"><div class="knob-marker"></div></div></div></div></div>
+                  <div class="dial-module"><div class="dial-title">Duración (s)</div><div class="dial-stage" id="dialStageDuration"><div class="knob-3d" id="knobDuration" title="Pulse para girar (sentido horario)"><div class="knob-face"><div class="knob-marker"></div></div></div></div></div>
+                </div>
+                <div class="deck-right-buttons">
+                  <button class="aux-btn-3d expand-btn" id="btnExpand" title="Gráfico en pantalla completa">
+                    <svg width="24" height="24" viewBox="0 0 24 24"><path d="M12 4v14M6 12l6 6 6-6" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                  </button>
+                  <div class="bottom-trio">
+                    <button class="aux-btn-3d" id="btnAuto" title="Configuración automática (AUTO)">
+                      <svg width="28" height="28" viewBox="0 0 28 28"><path d="M14 3l2.2 2.4 3.1-.6.8 3.1 3 1-.7 3.1 2 2.5-2 2.5.7 3.1-3 1-.8 3.1-3.1-.6L14 25l-2.2-2.4-3.1.6-.8-3.1-3-1 .7-3.1-2-2.5 2-2.5-.7-3.1 3-1 .8-3.1 3.1.6z" fill="#b8c4d4" stroke="#222" stroke-width="1.3"/><rect x="3" y="9" width="22" height="10" rx="2" fill="#fff" stroke="#222" stroke-width="1"/><text x="14" y="16.5" text-anchor="middle" font-size="7.2" font-weight="900" fill="#111">AUTO</text></svg>
+                    </button>
+                    <button class="aux-btn-3d" id="btnRT" title="Modo tiempo real (RT)">
+                      <svg width="28" height="28" viewBox="0 0 28 28"><path d="M14 4a10 10 0 1 1-8.6 15" fill="none" stroke="#111" stroke-width="2" stroke-linecap="round"/><polygon points="3,17 8,17 5.5,21" fill="#111"/><text x="14" y="17.5" text-anchor="middle" font-size="9.5" font-weight="900" fill="#111">RT</text></svg>
+                    </button>
+                    <button class="aux-btn-3d" id="btnMoreParams" title="Parámetros de adquisición ampliada"><span style="letter-spacing:1.5px; font-size:15px; line-height:1;">•••</span></button>
+                  </div>
+                </div>
+              </div>
+
+              <!-- FUENTE -->
+              <div class="tab-panel" data-panel="Fuente">
+                <div class="src-col" style="width:150px;">
+                  <span class="deck-label">Longitud de onda:</span>
+                  <div class="radio-list" id="srcWlList"></div>
+                </div>
+                <div class="src-col" style="width:210px;">
+                  <span class="deck-label">Modulación:</span>
+                  <div class="radio-list" id="srcModList"></div>
+                </div>
+                <div class="src-col" style="flex:1; align-items:center; justify-content:center; gap:12px;">
+                  <button class="src-big-btn" id="btnSource">Encender</button>
+                  <div class="src-status" id="srcStatus">Fuente apagada</div>
+                </div>
+              </div>
+
+              <!-- EVENTOS -->
+              <div class="tab-panel" data-panel="Eventos">
+                <div class="table-wrap" id="eventsTableWrap"></div>
+                <div class="linear-view" id="linearView" style="display:none;"></div>
+                <div class="side-btn-col">
+                  <button class="mini-btn" id="evFull" title="Tabla en pantalla completa / vista normal">▲ Tabla</button>
+                  <button class="mini-btn" id="evLinear" title="Vista lineal">Vista lineal</button>
+                  <button class="mini-btn" id="evModify" title="Modificar evento / comentario / tramo">Modificar...</button>
+                  <button class="mini-btn" id="evDelete" title="Eliminar evento">Eliminar</button>
+                  <button class="mini-btn" id="evReanalyze" title="Volver a analizar la traza">Analizar...</button>
+                </div>
+              </div>
+
+              <!-- MEDICIONES -->
+              <div class="tab-panel" data-panel="Mediciones">
+                <div class="meas-modes">
+                  <span class="caption">Resultados</span>
+                  <button class="mini-btn" data-mmode="event">Evento</button>
+                  <button class="mini-btn" data-mmode="section">Sección</button>
+                  <button class="mini-btn" data-mmode="orl">ORL</button>
+                  <button class="mini-btn" id="measInsert" title="Insertar evento en el marcador A">Insertar...</button>
+                </div>
+                <div class="meas-results" id="measResults"></div>
+                <div class="marker-ctrl">
+                  <span class="deck-label">Marcadores</span>
+                  <div class="marker-row" id="markerSelRow">
+                    <button class="mini-btn" data-mk="a">a</button>
+                    <button class="mini-btn" data-mk="A">A</button>
+                    <button class="mini-btn" data-mk="B">B</button>
+                    <button class="mini-btn" data-mk="b">b</button>
+                  </div>
+                  <div class="marker-row">
+                    <button class="mini-btn" id="mkLeft" title="Mover a la izquierda (←)">◀</button>
+                    <button class="mini-btn" id="mkRight" title="Mover a la derecha (→)">▶</button>
+                  </div>
+                  <button class="mini-btn" id="mkAll" style="height:30px;" title="Mostrar todos los marcadores y posicionarlos automáticamente">Todos los marcadores</button>
+                </div>
+              </div>
+
+              <!-- RESUMEN -->
+              <div class="tab-panel" data-panel="Resumen">
+                <div class="table-wrap" id="summaryWrap"></div>
+                <div class="side-btn-col">
+                  <button class="mini-btn" id="sumMode" title="Resumen abreviado / extendido">Abreviado</button>
+                </div>
+              </div>
+
+              <div class="telemetry-toast" id="telemetryToast"></div>
+            </div>
+
+            <div class="bottom-status-strip">
+              <span id="statusMsg"></span>
+              <span id="fileNameLabel"></span>
+            </div>
+          </div>
+
+          <!-- ================= BARRA LATERAL DERECHA AZUL ================= -->
+          <div class="right-control-sidebar" id="sidebar">
+            <div class="sidebar-header">
+              <span class="sidebar-title">OTDR</span>
+              <div title="Alimentación CA conectada / batería llena">
+                <svg width="18" height="28" viewBox="0 0 18 28"><rect x="6" y="0.5" width="6" height="2" fill="#cfd8e3"/><rect x="3" y="2.5" width="12" height="14" rx="1.2" fill="#1b2636" stroke="#cfd8e3" stroke-width="1.3"/><line x1="5" y1="6" x2="13" y2="9" stroke="#adb5bd" stroke-width="2"/><line x1="5" y1="10" x2="13" y2="13" stroke="#adb5bd" stroke-width="2"/><line x1="6.5" y1="16.5" x2="6.5" y2="19.5" stroke="#ffd43b" stroke-width="1.8"/><line x1="11.5" y1="16.5" x2="11.5" y2="19.5" stroke="#ffd43b" stroke-width="1.8"/><path d="M4 19.5h10v2.5a5 5 0 0 1-10 0v-2.5z" fill="#adb5bd" stroke="#111" stroke-width="1.2"/></svg>
+              </div>
+            </div>
+
+            <div class="start-zone" id="startZone"></div>
+
+            <div class="sidebar-icon-grid">
+              <div class="grid-action-item">
+                <button class="square-btn-3d" data-action="Abrir" title="Abrir archivo de medición">
+                  <svg width="30" height="26" viewBox="0 0 30 26"><path d="M4 7h8l2 2h12v12H4z" fill="#fcc419" stroke="#85581d" stroke-width="1.3"/><path d="M4 11h22l-2 10H4z" fill="#ffe066" stroke="#85581d" stroke-width="1.2"/><path d="M16 4c3 0 5 2 5 5" fill="none" stroke="#495057" stroke-width="1.6"/><polygon points="19,8 23,8 21,11" fill="#495057"/></svg>
+                </button><span class="grid-btn-caption">Abrir</span>
+              </div>
+              <div class="grid-action-item">
+                <button class="square-btn-3d" data-action="Guardar" title="Guardar medición">
+                  <svg width="28" height="28" viewBox="0 0 28 28"><path d="M4 3h16l4 4v17H4z" fill="#2b6cb5" stroke="#112d57" stroke-width="1.3"/><rect x="8" y="3" width="10" height="8" fill="#e9ecef" stroke="#112d57" stroke-width="1"/><rect x="14" y="4.5" width="2.5" height="5" fill="#2b6cb5"/><rect x="7" y="14" width="14" height="9" fill="#fff" stroke="#112d57" stroke-width="1"/><line x1="9" y1="17" x2="19" y2="17" stroke="#868e96" stroke-width="1.2"/><line x1="9" y1="20" x2="16" y2="20" stroke="#868e96" stroke-width="1.2"/></svg>
+                </button><span class="grid-btn-caption">Guardar</span>
+              </div>
+              <div class="grid-action-item">
+                <button class="square-btn-3d" data-action="Informe" title="Generar informe">
+                  <svg width="30" height="28" viewBox="0 0 30 28"><rect x="5" y="3" width="14" height="20" fill="#fff" stroke="#343a40" stroke-width="1.3"/><line x1="8" y1="7" x2="16" y2="7" stroke="#495057" stroke-width="1.3"/><line x1="8" y1="10" x2="16" y2="10" stroke="#495057" stroke-width="1.3"/><line x1="8" y1="13" x2="13" y2="13" stroke="#495057" stroke-width="1.3"/><rect x="14" y="12" width="12" height="12" rx="1" fill="#2b6cb5" stroke="#0d2342" stroke-width="1.1"/><rect x="17" y="12" width="6" height="4.5" fill="#e9ecef"/><rect x="16.5" y="18.5" width="7" height="4.5" fill="#fff"/></svg>
+                </button><span class="grid-btn-caption">Informe</span>
+              </div>
+              <div class="grid-action-item">
+                <button class="square-btn-3d" data-action="Ant." title="Traza anterior">
+                  <svg width="36" height="32" viewBox="0 0 36 32"><path d="M9 11h11l1-2 1 6h10" fill="none" stroke="#868e96" stroke-width="1.1"/><path d="M9 4v10h11l1-5 1 11h3l1 3 1-3 1 3 1-2 2 1" fill="none" stroke="#111" stroke-width="1.3"/><path d="M8 12l-4.5 4.5L8 21" fill="none" stroke="#1c7ed6" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                </button><span class="grid-btn-caption">Ant.</span>
+              </div>
+              <div class="grid-action-item">
+                <button class="square-btn-3d active-amber" id="btnTodas" data-action="Todas" title="Mostrar todas las trazas / solo la actual">
+                  <svg width="36" height="32" viewBox="0 0 36 32"><path d="M7 11h12l1-2 1 6h10" fill="none" stroke="#5c4318" stroke-width="1.1"/><path d="M7 4v10h12l1-5 1 11h3l1 3 1-3 1 3 1-2 2 1" fill="none" stroke="#111" stroke-width="1.4"/></svg>
+                </button><span class="grid-btn-caption">Todas</span>
+              </div>
+              <div class="grid-action-item">
+                <button class="square-btn-3d" data-action="Sig." title="Traza siguiente">
+                  <svg width="36" height="32" viewBox="0 0 36 32"><path d="M5 11h11l1-2 1 6h9" fill="none" stroke="#868e96" stroke-width="1.1"/><path d="M5 4v10h11l1-5 1 11h3l1 3 1-3 1 3 1-2 1 1" fill="none" stroke="#111" stroke-width="1.3"/><path d="M28 12l4.5 4.5L28 21" fill="none" stroke="#1c7ed6" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                </button><span class="grid-btn-caption">Sig.</span>
+              </div>
+            </div>
+
+            <div class="main-menu-label">Menú principal</div>
+            <div class="main-menu-stack" id="mainMenuStack">
+              <button class="menu-item-3d" data-menu="Archivo"><span>Archivo</span><span class="menu-arrow-right"></span></button>
+              <button class="menu-item-3d" data-menu="Identificacion"><span>Identificación...</span></button>
+              <button class="menu-item-3d" data-menu="ConfigPrueba"><span>Config. prueba...</span></button>
+              <button class="menu-item-3d" data-menu="PrefUsuario"><span>Pref. usuario...</span></button>
+              <button class="menu-item-3d" data-menu="Referencia"><span>Referencia</span><span class="menu-arrow-right"></span></button>
+            </div>
+
+            <div class="sidebar-footer-buttons">
+              <button class="footer-circle-btn-3d" data-footer="info" title="Acerca de / información del sistema"><div class="circle-badge-icon">i</div></button>
+              <button class="footer-circle-btn-3d" data-footer="help" title="Ayuda"><div class="circle-badge-icon">?</div></button>
+              <button class="footer-circle-btn-3d red-close" data-footer="close" title="Cerrar aplicación OTDR"><div class="circle-badge-icon">✖</div></button>
+            </div>
+          </div>
+        </div>
+
+        <div class="submenu" id="submenu"></div>
+        <div id="dialogLayer"></div>
+
+        <div class="home-screen" id="homeScreen">
+          <h2>Mini ToolBox X — Aplicaciones</h2>
+          <div class="app-icon" id="launchOTDR"><div class="ico">OTDR</div><span>OTDR</span></div>
+          <div class="app-icon dim"><div class="ico" style="background:linear-gradient(180deg,#a5d8ff,#4dabf7);">iOLM</div><span>iOLM</span></div>
+          <div class="app-icon dim"><div class="ico" style="background:linear-gradient(180deg,#b2f2bb,#51cf66);">PM</div><span>Medidor de potencia</span></div>
+          <p style="margin-top:24px; font-size:12.5px; color:#c5d6ee;">Pulse el icono OTDR para abrir la aplicación.</p>
+        </div>
+        <div class="boot-screen" id="bootScreen"><b>EXFO</b><span>MaxTester 700B</span><div class="boot-bar"><div id="bootBar"></div></div></div>
+        <div class="off-screen" id="offScreen"></div>
+      </div>
+    </div>
+  </div>
+
+  <button class="power-key on" id="hwPower" title="POWER: encender / apagar"><span class="pwr-led"></span></button>
+  <span class="power-caption">POWER</span>
+</div>
+</div>
+
+<!-- Panel del instructor: define la fibra bajo prueba (no forma parte del equipo real) -->
+<div class="sim-panel" id="simPanel">
+  <span><b>Panel del instructor</b></span>
+  <label class="col">Fibra bajo prueba: <select id="simScenario"></select></label>
+  <label><input type="checkbox" id="simDirty"> Conector frontal sucio</label>
+  <label><input type="checkbox" id="simLive"> Tráfico activo en la fibra (1310/1550 nm)</label>
+  <button id="simReset" title="Borra archivos guardados y preferencias del simulador">Restablecer simulador</button>
+  <span class="hint">Haga clic en los conectores SM / SM Live del borde superior para conectar o desconectar el latiguillo. El tráfico activo solo puede probarse sin riesgo por el puerto SM Live (filtrado, 1625 nm).</span>
+</div>
+<script type="module" src="/src/main.js"></script>
+</body>
+</html>

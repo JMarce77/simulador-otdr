@@ -1,0 +1,18 @@
+# Dependencias y compilación
+node_modules/
+dist/
+coverage/
+
+# HTML generado por "npm run build" (se copia aquí para abrirlo con doble clic)
+/Simulador OTDR.html
+
+# Manual del fabricante (material con copyright, 6,5 MB) y respaldo manual
+*.pdf
+Simulador  OTDR (respaldo original).html
+
+# Sistema / editores
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+*.log

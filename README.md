@@ -1,0 +1,41 @@
+# Simulador OTDR — EXFO MaxTester 700B
+
+Simulador didáctico del OTDR **EXFO MaxTester 700B (MAX-715B)**, que reproduce la interfaz y las funciones descritas en la *Guía del usuario OTDR v4.0.1.1*: adquisición promediada y en tiempo real, análisis de eventos, umbrales correcto/incorrecto, macrocurvaturas, mediciones con marcadores (LSA), archivos, informes y fuente de luz.
+
+## Uso
+
+Abra **`Simulador OTDR.html`** con doble clic: es un único archivo autocontenido y no necesita conexión ni servidor.
+
+El **panel del instructor**, a la derecha del equipo, permite elegir la fibra bajo prueba, ensuciar el conector frontal, simular tráfico activo y conectar o desconectar los puertos SM / SM Live.
+
+## Desarrollo
+
+Requiere Node.js 20 o superior.
+
+```powershell
+npm install        # una vez
+npm run dev        # servidor de desarrollo con recarga automática (http://localhost:5173)
+npm test           # pruebas unitarias del modelo y del análisis (Vitest)
+npm run build      # genera dist/index.html y lo copia como "Simulador OTDR.html"
+```
+
+## Arquitectura
+
+```
+index.html              marcado del equipo (carcasa, pantalla, panel del instructor)
+src/
+  main.js               arranque: carga los módulos, archivos de ejemplo e init()
+  style.css
+  state.js              estado global S de la interfaz, fiberOf(), newMeasurement()
+  core/                 lógica pura, sin DOM (es lo que cubren las pruebas)
+    constants.js        datos del equipo, longitudes de onda, diales, escenarios, valores de fábrica
+    model.js            modelo físico de la traza (retrodispersión, Fresnel, ruido, promedio)
+    analysis.js         detección de eventos, tramo, secciones, ORL, umbrales, macrocurvaturas, LSA, AUTO
+    util.js
+  ui/                   gráfico, herramientas, pestañas, adquisición, menú, hardware
+  dialogs/              Config. prueba, Pref. usuario, Identificación, informes, edición de eventos
+  storage/              persistencia (localStorage con respaldo en memoria) y archivos .trc
+tests/                  pruebas Vitest de core/
+```
+
+Regla principal: **`src/core/` no importa nada de `ui/`, `dialogs/` ni `state.js`**. Las funciones del núcleo reciben todo por parámetro (por ejemplo, `makeModel(wl, port, prm, settings, fiber)`), lo que permite probarlas sin navegador.
