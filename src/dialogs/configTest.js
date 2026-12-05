@@ -12,7 +12,7 @@ import { fmtDist, toast } from '../ui/ui.js';
    ===================================================================== */
 function rescaleTrace(tr, k) {
   tr.dx *= k; tr.range *= k; tr.w *= k;
-  tr.truth.events.forEach(e => e.pos *= k);
+  tr.truth.events.forEach(e => { e.pos *= k; if (e.src) e.src = e.src.map(x => x * k); });
   if (tr.truth.endPos < 1e8) tr.truth.endPos *= k;
   tr.truth.att /= k;
   if (tr.analysis) tr.analysis.events.forEach(e => e.pos *= k);

@@ -2,7 +2,7 @@ import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { acquire, seedRandom } from './helpers.js';
 import { newProgress, evaluate, answer, currentStep, levelSummary, resetLevel } from '../src/practice/engine.js';
 import { LEVELS, acquiredWith } from '../src/practice/levels.js';
-import { detectMacrobends } from '../src/core/analysis.js';
+import { buildRows, detectMacrobends } from '../src/core/analysis.js';
 import { factorySettings, factoryAdv, SCENARIOS } from '../src/core/constants.js';
 
 beforeEach(() => { seedRandom(); });
@@ -91,6 +91,18 @@ describe('comprobaciones de adquisición', () => {
     const step = L('n5').steps.find(s => s.id === 'macro');
     expect(step.test({ data: acquiredEvent('macro', [1310, 1550]) })).toBe(true);
     expect(step.test({ data: acquiredEvent('macro', [1310]) })).toBe(false);
+  });
+
+  it('nivel 5: seleccionar la reflexión fantasma (y no el conector real) completa el paso', () => {
+    const step = L('n5').steps.find(s => s.id === 'ghost');
+    const S = baseS(); S.meas = acquiredEvent('ghost', [1310]).meas;
+    const tr = S.meas.traces[1310];
+    S.rows = buildRows(tr, S.meas.settings).rows;
+    S.selRow = S.rows.findIndex(r => r.kind === 'event' && r.ev.type === 'reflective' && !r.ev.ghost);
+    expect(step.test({ S })).toBe(false);
+    S.selRow = S.rows.findIndex(r => r.kind === 'event' && r.ev.ghost);
+    expect(S.selRow).toBeGreaterThan(0);
+    expect(step.test({ S })).toBe(true);
   });
 
   it('nivel 5: el marcador A sobre la rotura completa el paso', () => {

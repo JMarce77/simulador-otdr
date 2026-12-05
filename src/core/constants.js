@@ -63,6 +63,13 @@ export const SCENARIOS = {
   short: { name: 'Latiguillo corto 85 m (fibra corta)', events: [
     { d: 0.0853, kind: 'end', refl: -14.7 },
   ] },
+  /* Conector desacoplado (cámara de aire, ≈ −14,5 dB) a 1,25 km y conector del panel algo reflexivo (−38 dB):
+     la luz rebota entre ambos y aparece un fantasma a 2 × 1,25 = 2,50 km, sin pérdida. */
+  ghost: { name: 'Enlace 3,9 km — conector con cámara de aire y reflexión fantasma', frontR: -38.0, events: [
+    { d: 1.2507, kind: 'conn', loss: 0.95, refl: -14.5 },
+    { d: 3.1180, kind: 'splice', loss: 0.07 },
+    { d: 3.9046, kind: 'end', refl: -45.0 },
+  ] },
 };
 
 

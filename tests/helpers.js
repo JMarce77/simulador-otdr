@@ -11,6 +11,7 @@ export const PRM = {
   trunk: { range: 80, pulse: 2500, dur: 60 },
   break: { range: 5, pulse: 100, dur: 30 },
   short: { range: 1.25, pulse: 5, dur: 15 },
+  ghost: { range: 5, pulse: 30, dur: 15 },
 };
 
 /* Ruido reproducible: sustituye Math.random por un generador con semilla */

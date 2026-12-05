@@ -47,6 +47,7 @@ export function analyzeTrace(tr, settings, adv) {
     if (!isRefl && !isLoss) continue;
     const mLoss = ev.loss + seededGauss(rng) * Math.max(0.003, sdb * 0.35);
     const e = { id: EV_ID++, pos: ev.pos + jitter, type: isRefl ? 'reflective' : (mLoss < 0 ? 'positive' : 'nonreflective'), loss: mLoss, refl: isRefl ? ev.refl + rbsDelta + seededGauss(rng) * 0.25 : null };
+    if (ev.kind === 'ghost') e.ghost = true;                       // dato interno: la tabla lo muestra como un reflexivo más
     const last = evs[evs.length - 1];
     if (last && last.type !== 'launch' && e.pos - last.pos < dz) {   // evento combinado
       last.sub = (last.sub || [{ type: last.type, pos: last.pos, loss: last.loss, refl: last.refl }]).concat([{ type: e.type, pos: e.pos, loss: e.loss, refl: e.refl }]);

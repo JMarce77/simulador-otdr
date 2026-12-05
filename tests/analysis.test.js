@@ -2,11 +2,12 @@ import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { acquire, seedRandom, trueLoss, truthEvents, PRM } from './helpers.js';
 import { buildRows, detectMacrobends, measure4pt, measureSection, deadZone, autoConfigure, applySpanFromAdv } from '../src/core/analysis.js';
 import { factorySettings, factoryAdv, factoryPrefs, normalizeSettings, thrV, WL, RANGE_ITEMS, SCENARIOS } from '../src/core/constants.js';
+import { ghostsOf } from '../src/core/model.js';
 
 beforeEach(() => { seedRandom(); });
 afterEach(() => { vi.restoreAllMocks(); });
 
-const lossEvents = (tr) => tr.analysis.events.filter(e => e.loss != null);
+const lossEvents = (tr) => tr.analysis.events.filter(e => e.loss != null && !e.ghost);
 
 describe('detección de eventos en las fibras simuladas', () => {
   for (const scenario of Object.keys(SCENARIOS)) for (const wl of [1310, 1550]) {
@@ -305,3 +306,40 @@ describe('configuración automática (AUTO)', () => {
 });
 
 it('PRM cubre todos los escenarios', () => { expect(Object.keys(PRM).sort()).toEqual(Object.keys(SCENARIOS).sort()); });
+
+describe('reflexiones fantasma', () => {
+  it('posición 2·dj − di y reflectancia 2·Rj + Ri; se descartan las inapreciables', () => {
+    const g = ghostsOf(-38, [{ pos: 1.25, refl: -14.5 }, { pos: 3.9, refl: -45 }], 3.9);
+    expect(g).toHaveLength(1);
+    expect(g[0].pos).toBeCloseTo(2.5, 9);
+    expect(g[0].refl).toBeCloseTo(-67, 9);
+    expect(g[0].loss).toBe(0);
+  });
+
+  for (const wl of [1310, 1550]) it(`escenario «ghost» @ ${wl} nm: el fantasma aparece al doble de distancia del conector, sin pérdida`, () => {
+    const { tr, settings } = acquire('ghost', wl);
+    const evs = tr.analysis.events;
+    const conn = evs.find(e => e.type === 'reflective' && !e.ghost);
+    const ghost = evs.find(e => e.ghost);
+    expect(conn.pos).toBeCloseTo(1.2507, 2);
+    expect(ghost.type).toBe('reflective');                 // el analizador lo toma por un reflexivo más
+    expect(ghost.pos).toBeCloseTo(2 * conn.pos, 2);
+    expect(Math.abs(ghost.loss)).toBeLessThan(0.02);
+    expect(ghost.refl).toBeLessThan(conn.refl - 40);
+    // La traza muestra un pico real en esa posición (por encima de la retrodispersión de alrededor)
+    const i = Math.round(ghost.pos / tr.dx), around = Math.round(0.05 / tr.dx);
+    const peak = Math.max(...tr.y.slice(i - 2, i + 6));
+    expect(peak - tr.y[i - around]).toBeGreaterThan(1);
+    // No altera la pérdida del tramo: el nivel es el mismo antes y después del fantasma
+    expect(tr.y[i + around] - tr.y[i - around]).toBeCloseTo(-2 * 0.05 * tr.truth.att, 0);
+    expect(buildRows(tr, settings).rows.find(r => r.kind === 'event' && r.ev.ghost).fail.loss).toBeUndefined();
+  });
+
+  it('el fantasma de un extremo muy reflexivo cae más allá del final y no se analiza', () => {
+    const { tr } = acquire('short', 1310);
+    const g = tr.truth.events.filter(e => e.kind === 'ghost');
+    expect(g).toHaveLength(1);
+    expect(g[0].pos).toBeCloseTo(2 * 0.0853, 3);
+    expect(tr.analysis.events.some(e => e.ghost)).toBe(false);
+  });
+});

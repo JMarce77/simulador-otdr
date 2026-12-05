@@ -26,7 +26,7 @@ describe('modelo físico de la traza', () => {
   it('la pendiente de retrodispersión coincide con la atenuación de la fibra', () => {
     const t = buildTruth(1550, factorySettings(), fiber);
     expect(t.att).toBeCloseTo(WL[1550].att, 9);
-    expect(t.events.at(-1).pos).toBeCloseTo(12.3184, 4);
+    expect(t.endPos).toBeCloseTo(12.3184, 4);
   });
 
   it('la altura de un pico Fresnel crece con la reflectancia', () => {

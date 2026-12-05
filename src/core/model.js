@@ -17,14 +17,32 @@ export function buildTruth(wl, settings, fiber) {
   const scale = (WL[wl].ior / settings.ior[wl]) / (1 + settings.helix / 100);
   const connected = !!fiber.connected;
   const inj = !connected ? 0 : (fiber.dirty ? 4.6 : 0.25);
-  const frontR = !connected ? -14.7 : (fiber.dirty ? -33.0 : -47.0);
+  const frontR = !connected ? -14.7 : (fiber.dirty ? -33.0 : (sc.frontR ?? -47.0));
   const events = connected ? sc.events.map(e => ({
     pos: e.d * scale, kind: e.kind,
     loss: (e.kind === 'end' || e.kind === 'break') ? null : e.loss + (e.macro || 0) * WL[wl].macroK,
     refl: e.refl ?? null,
   })) : [];
   const endEv = events.find(e => e.kind === 'end' || e.kind === 'break');
-  return { scale, connected, inj, frontR, events, endPos: connected ? (endEv ? endEv.pos : 1e9) : 0, att: WL[wl].att / scale };
+  const endPos = connected ? (endEv ? endEv.pos : 1e9) : 0;
+  if (connected) events.push(...ghostsOf(frontR, events, endPos));
+  return { scale, connected, inj, frontR, events, endPos, att: WL[wl].att / scale };
+}
+
+/* Reflexiones fantasma (manual p. 105; FOA «ghosts»): la luz reflejada por un evento muy reflexivo (j)
+   vuelve hacia el origen, se refleja otra vez en un evento anterior (i, o el conector frontal) y recorre
+   de nuevo el tramo i–j. Aparece a la distancia 2·dj − di con reflectancia aparente 2·Rj + Ri y sin pérdida:
+   no hay nada físico en esa posición. Solo se modelan las de primer orden que sobresalen del ruido. */
+export const GHOST_MIN_R = -90;
+export function ghostsOf(frontR, events, endPos) {
+  const src = [{ pos: 0, refl: frontR }, ...events.filter(e => e.refl != null && e.pos <= endPos)];
+  const out = [];
+  for (let j = 1; j < src.length; j++) for (let i = 0; i < j; i++) {
+    const R = 2 * src[j].refl + src[i].refl;
+    if (R < GHOST_MIN_R) continue;
+    out.push({ pos: 2 * src[j].pos - src[i].pos, kind: 'ghost', loss: 0, refl: R, src: [src[i].pos, src[j].pos] });
+  }
+  return out;
 }
 
 export function levelAtTruth(truth, L0, w, x) {
@@ -51,7 +69,14 @@ export function makeModel(wl, portKey, prm, settings, fiber) {
     refl.push({ pos, amp: Math.pow(10, Lbase / 5) * (Math.pow(10, H / 5) - 1), tau: 0.12 * w + 0.0003 + (R > -30 ? 0.0004 : 0) });
   };
   addRefl(0, truth.frontR, L0 + truth.inj);
-  for (const ev of truth.events) if (ev.refl != null) addRefl(ev.pos, ev.refl, levelAtTruth(truth, L0, w, Math.max(0, ev.pos - 1e-9)));
+  const lvl = (x) => levelAtTruth(truth, L0, w, Math.max(0, x - 1e-9));
+  for (const ev of truth.events) {
+    if (ev.refl == null) continue;
+    // El fantasma no recorre la fibra hasta su posición aparente: su nivel base es el del trayecto real
+    // (ida hasta dj, vuelta hasta di y otra vez hasta dj), aunque caiga más allá del final de la fibra.
+    if (ev.kind === 'ghost') { const [di, dj] = ev.src; addRefl(ev.pos, ev.refl, 2 * lvl(dj) - (di > 0 ? lvl(di) : L0)); }
+    else addRefl(ev.pos, ev.refl, lvl(ev.pos));
+  }
   const clean = new Float32Array(N);
   for (let i = 0; i < N; i++) {
     const x = i * dx;

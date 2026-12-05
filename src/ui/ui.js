@@ -11,8 +11,10 @@ export function toast(msg) { const t = $('#telemetryToast'); t.textContent = msg
 export function fmtDist(km, dec) { const U = UNITS[S.prefs.unit]; return (km * U.f).toFixed(dec ?? U.dec); }
 export function unitLabel() { return UNITS[S.prefs.unit].label; }
 export function fmtTime(s) { s = Math.max(0, Math.floor(s)); return String(Math.floor(s / 60)).padStart(2, '0') + ':' + String(s % 60).padStart(2, '0'); }
-export function f3(v) { return v == null || !isFinite(v) ? '—' : v.toFixed(3); }
-export function f1(v) { return v == null || !isFinite(v) ? '—' : v.toFixed(1); }
+/* Sin «-0.000»: los valores que se redondean a cero se muestran sin signo */
+const fix = (v, d) => { const s = v.toFixed(d); return Number(s) === 0 ? (0).toFixed(d) : s; };
+export function f3(v) { return v == null || !isFinite(v) ? '—' : fix(v, 3); }
+export function f1(v) { return v == null || !isFinite(v) ? '—' : fix(v, 1); }
 export function niceStep(range, target) { const raw = range / target; const p = Math.pow(10, Math.floor(log10(raw))); const n = raw / p; return (n < 1.5 ? 1 : n < 3 ? 2 : n < 7 ? 5 : 10) * p; }
 /* Descarga un texto como archivo */
 export function download(name, text, mime) {
