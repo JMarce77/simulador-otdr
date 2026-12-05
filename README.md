@@ -27,6 +27,8 @@ La columna derecha incluye una **práctica guiada** de menos a más:
 
 Cada nivel tiene un botón **Preparar práctica y empezar**, que configura la fibra y los puertos. Los pasos se comprueban automáticamente a medida que el alumno usa el equipo y hay que seguirlos en orden. Al final hay preguntas de control con explicación. El progreso se guarda en el navegador y se puede reiniciar por nivel.
 
+Para estudiar la teoría que acompaña a cada nivel, el **[plan de estudio de OTDR](docs/plan-estudio-otdr.md)** reúne recursos de FOA (Fiber U y YouTube), EXFO, Fluke Networks y VIAVI clasificados por nivel y tipo, y propone una secuencia de módulos enlazada con los niveles de la práctica guiada.
+
 ### Exportar e importar trazas
 
 En **Menú principal › Archivo**, *Exportar JSON...* descarga la medición actual (todas sus trazas, análisis, configuración e identificación) como archivo `.json`, y *Importar JSON...* la vuelve a cargar en cualquier navegador. Así los alumnos pueden entregar sus trazas o compartirlas. El archivo lleva una cabecera `format`/`version` para que las versiones futuras del simulador sigan leyendo los archivos antiguos.
